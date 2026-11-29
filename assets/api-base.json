@@ -1,6 +1,6 @@
 {
-  "api": "https://heights-call-steve-york.trycloudflare.com",
+  "api": "https://parish-fixed-fought-forge.trycloudflare.com",
   "fallbacks": [
-    "https://parish-fixed-fought-forge.trycloudflare.com"
+    "https://heights-call-steve-york.trycloudflare.com"
   ]
 }
