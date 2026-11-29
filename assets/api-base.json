@@ -1,3 +1,6 @@
 {
-  "api": "https://slideshow-serve-packages-genres.trycloudflare.com"
+  "api": "https://slideshow-serve-packages-genres.trycloudflare.com",
+  "fallbacks": [
+    "https://chair-cheque-watching-altered.trycloudflare.com"
+  ]
 }
