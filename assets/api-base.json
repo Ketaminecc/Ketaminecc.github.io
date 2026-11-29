@@ -1,6 +1,6 @@
 {
-  "api": "https://names-elected-minneapolis-presentation.trycloudflare.com",
+  "api": "https://frederick-reservation-sun-composition.trycloudflare.com",
   "fallbacks": [
-    "https://frederick-reservation-sun-composition.trycloudflare.com"
+    "https://names-elected-minneapolis-presentation.trycloudflare.com"
   ]
 }
