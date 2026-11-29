@@ -1,6 +1,6 @@
 {
-  "api": "https://slideshow-serve-packages-genres.trycloudflare.com",
+  "api": "https://trustee-kde-corrected-dts.trycloudflare.com",
   "fallbacks": [
-    "https://trustee-kde-corrected-dts.trycloudflare.com"
+    "https://slideshow-serve-packages-genres.trycloudflare.com"
   ]
 }
