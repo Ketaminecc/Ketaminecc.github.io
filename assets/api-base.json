@@ -1,6 +1,3 @@
 {
-  "api": "https://slideshow-serve-packages-genres.trycloudflare.com",
-  "fallbacks": [
-    "https://survival-blogging-paragraph-allocated.trycloudflare.com"
-  ]
+  "api": "https://slideshow-serve-packages-genres.trycloudflare.com"
 }
