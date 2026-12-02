@@ -1,3 +1,6 @@
 {
-  "api": "https://index-plenty-climbing-dictionary.trycloudflare.com"
+  "api": "https://index-plenty-climbing-dictionary.trycloudflare.com",
+  "fallbacks": [
+    "https://civilian-described-peripheral-tutorials.trycloudflare.com"
+  ]
 }
