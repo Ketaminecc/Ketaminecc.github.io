@@ -933,6 +933,28 @@
     }
   }
 
+  async function revokeAllSessions() {
+    if (!window.confirm('Sign out every admin and customer? Everyone will need to sign in again.')) return;
+    const btn = $('#revoke-sessions');
+    btn.disabled = true;
+    btn.textContent = 'Signing out…';
+    try {
+      const data = await adminApi('/api/admin/sessions/revoke-all', { method: 'POST', body: {} });
+      try {
+        await window.KET.api('/api/admin/logout', { method: 'POST', body: {} });
+      } catch {
+        /* session is already revoked */
+      }
+      showLogin();
+      window.KET.toast(`Signed out ${data?.count ?? 0} session(s).`, 'ok');
+    } catch (err) {
+      if (err.status !== 401) window.KET.toast(err.message || 'Could not sign everyone out.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Force sign out everyone';
+    }
+  }
+
   async function revealByCode(code, outputEl, errorEl) {
     clearError(errorEl);
     outputEl.hidden = true;
@@ -1017,6 +1039,7 @@
     $('#product-form').addEventListener('submit', saveProduct);
     $('#new-product').addEventListener('click', () => openProductModal(null));
     $('#blacklist-form').addEventListener('submit', addBlacklist);
+    $('#revoke-sessions').addEventListener('click', revokeAllSessions);
     $('#settings-form').addEventListener('submit', saveSettings);
     $('#manual-form').addEventListener('submit', saveManual);
     $('#webhook-form').addEventListener('submit', saveWebhook);

@@ -59,6 +59,15 @@ router.get('/me', requireAdmin, (_req, res) => {
 
 router.use(requireAdmin);
 
+// ── Sessions ────────────────────────────────────────────────────────────────
+
+router.post('/sessions/revoke-all', (_req, res) => {
+  const count = db.prepare('DELETE FROM sessions').run().changes;
+  audit('admin', 'sessions.revoke_all', null, { count });
+  res.clearCookie(ADMIN_COOKIE, { path: '/' });
+  res.json({ ok: true, count });
+});
+
 // ── Overview ─────────────────────────────────────────────────────────────────
 
 router.get('/overview', (_req, res) => {
