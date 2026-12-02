@@ -68,7 +68,7 @@
             stock > 0 ? `${stock} in stock` : '0 in stock · made to order'
           }</div>`;
     return `
-      <article class="product-card reveal ${featured ? 'featured' : ''}">
+      <article class="product-card ${featured ? 'featured' : ''}">
         <div class="plan-top">
           <span class="plan-badge">${window.KET.escape(badge)}</span>
           <span class="plan-duration">${durationLabel(product.durationDays)}</span>
@@ -89,6 +89,47 @@
 
   // The live catalog once the API answers; the fallback above until then.
   let catalog = null;
+
+  // Tilt follows the pointer exactly like the offsets game cards.
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+  let tiltCard = null;
+
+  function resetTilt(card) {
+    if (!card) return;
+    card.classList.remove('is-tilting');
+    card.style.removeProperty('--rx');
+    card.style.removeProperty('--ry');
+    card.style.removeProperty('--mx');
+    card.style.removeProperty('--my');
+  }
+
+  function handleTiltMove(event) {
+    if (!finePointer.matches || reducedMotion.matches || event.pointerType === 'touch') return;
+
+    const card = event.target instanceof Element ? event.target.closest('.product-card') : null;
+    if (!card) {
+      resetTilt(tiltCard);
+      tiltCard = null;
+      return;
+    }
+
+    if (card !== tiltCard) {
+      resetTilt(tiltCard);
+      tiltCard = card;
+      card.classList.add('is-tilting');
+    }
+
+    const rect = card.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    card.style.setProperty('--rx', `${((0.5 - y) * 7).toFixed(2)}deg`);
+    card.style.setProperty('--ry', `${((x - 0.5) * 9).toFixed(2)}deg`);
+    card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+    card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+  }
 
   const GAME_LABEL = { cs2: 'Counter-Strike 2' };
 
@@ -130,7 +171,6 @@
       return;
     }
     grid.innerHTML = products.map((product, index) => card(product, index)).join('');
-    document.querySelectorAll('#product-grid .reveal').forEach((el) => el.classList.add('in-view'));
 
     if (site.supportEmail) {
       document.querySelectorAll('[data-support-email]').forEach((el) => {
@@ -150,6 +190,15 @@
   document.addEventListener('DOMContentLoaded', () => {
     const year = document.querySelector('[data-year]');
     if (year) year.textContent = String(new Date().getFullYear());
+
+    if (grid) {
+      grid.addEventListener('pointermove', handleTiltMove);
+      grid.addEventListener('pointerleave', () => {
+        resetTilt(tiltCard);
+        tiltCard = null;
+      });
+    }
+
     installGamePicker();
     load();
   });

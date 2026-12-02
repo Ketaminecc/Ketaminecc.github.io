@@ -283,7 +283,7 @@
   /* Snowfall — real six-armed flakes drawn on canvas */
   function initSnow() {
     const canvas = document.getElementById('snow');
-    if (!canvas) return;
+    if (!canvas || window.getComputedStyle(canvas).display === 'none') return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;

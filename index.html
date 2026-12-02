@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#050609">
+  <meta name="theme-color" content="#090909">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.ketaminecc.website https://api.ketaminecc.site https://*.lhr.life https://*.tunnelmole.net https://*.trycloudflare.com; base-uri 'self'; form-action 'self' https://checkout.stripe.com">
   <title>Ketamine.cc — Licenses</title>
   <meta name="description" content="Ketamine.cc license store. Encrypted keys, instant delivery.">
@@ -12,7 +12,9 @@
   <meta property="og:type" content="website">
   <link rel="icon" href="/assets/logo-icon.png" type="image/png">
   <link rel="apple-touch-icon" href="/assets/logo-icon.png">
-  <link rel="stylesheet" href="/assets/styles.css?v=24">
+  <link rel="preload" href="/assets/fonts/Minecraftia.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="/assets/styles.css?v=27">
+  <link rel="stylesheet" href="/assets/offsets-theme.css?v=1">
 </head>
 <body class="page-home">
   <canvas id="snow" aria-hidden="true"></canvas>
@@ -30,6 +32,7 @@
       <nav class="main-nav" id="main-nav" aria-label="Primary">
         <a href="#products">Products</a>
         <a href="#questions">Questions</a>
+        <a href="/Offsets/">Offsets</a>
       </nav>
 
       <div class="header-actions">
@@ -44,6 +47,10 @@
     <section class="simple-hero container">
       <h1>Ketamine<span>.cc</span></h1>
       <p>Encrypted licenses, delivered instantly.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#products">Browse licenses <span class="arrow" aria-hidden="true">→</span></a>
+        <a class="btn btn-ghost" href="/Offsets/">Open offsets <span class="arrow" aria-hidden="true">→</span></a>
+      </div>
     </section>
 
     <section class="container simple-section" id="products">
@@ -79,15 +86,22 @@
         </article>
       </div>
     </section>
+
+    <section class="container simple-section" id="offsets">
+      <a class="offsets-banner" href="/Offsets/">
+        <span class="offsets-banner-icon" aria-hidden="true">&lt;/&gt;</span>
+        <span class="offsets-banner-copy">
+          <span class="offsets-banner-kicker">Live index</span>
+          <strong>Game offsets</strong>
+          <span>Search every build and download .h, .cpp, .json, .txt, or .csv.</span>
+        </span>
+        <span class="btn btn-ghost btn-small">Open offsets <span class="arrow" aria-hidden="true">→</span></span>
+      </a>
+    </section>
   </main>
 
-  <footer class="container simple-footer">
-    <span>© <span data-year>2026</span> Ketamine.cc</span>
-    <span><a href="/login.html">Sign in</a> · <a href="/dashboard.html">Keys</a> · <a href="/account.html">Account</a> · <a href="/admin.html">Admin</a></span>
-  </footer>
-
-  <script src="/assets/config.js?v=24"></script>
-  <script src="/assets/app.js?v=24"></script>
-  <script src="/assets/home.js?v=26"></script>
+  <script src="/assets/config.js?v=27"></script>
+  <script src="/assets/app.js?v=27"></script>
+  <script src="/assets/home.js?v=27"></script>
 </body>
 </html>

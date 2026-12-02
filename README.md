@@ -17,7 +17,7 @@ fwaf/
 ├─ setup.html                 active-license setup guide
 ├─ downloads/                 public loader package (Ketaminecc.zip)
 ├─ admin.html                 owner console
-├─ assets/                    styles, client scripts, santa hat decal, favicon
+├─ assets/                    styles, offsets theme, client scripts, santa hat decal, favicon
 └─ server/
    ├─ src/                    Express API, SQLite, Stripe, encryption, admin
    ├─ data/store.db           database (created on first boot)
@@ -370,15 +370,29 @@ POST /api/admin/*                  (admin session)
 
 ---
 
-## 10. Holiday decal
+## 10. Offsets theme
 
-`assets/santa-hat.png` is the supplied decal, used on the storefront, login, and admin screens.
-It is a transparent PNG rendered at its natural aspect ratio; swap the file (same name) to change it.
+`assets/offsets-theme.css` is loaded after `styles.css` on every page and gives the store the
+same look as the offsets index: Minecraftia, graphite surfaces, signal red, square cards,
+mono data, and pointer-tilt product cards. It also exposes **Offsets** links in the storefront
+nav, hero, banner, and app headers, pointing at `/Offsets/`.
+
+The theme hides the holiday decal and snowfall to match the offsets area. The original markup
+and scripts are left intact.
 
 ---
 
-## 11. Snowfall
+## 11. Holiday decal
+
+`assets/santa-hat.png` is the supplied decal, used on the storefront, login, and admin screens.
+It is a transparent PNG rendered at its natural aspect ratio; swap the file (same name) to change it.
+`offsets-theme.css` hides it by default (`.brand .santa-hat`).
+
+---
+
+## 12. Snowfall
 
 `assets/app.js` draws six-armed snowflakes on a canvas with depth, sway, rotation, and
 DPI scaling. It pauses when the tab is hidden, hides on reduced-motion, and is disabled on
-the admin console via `data-snow="off"`.
+the admin console via `data-snow="off"`. `offsets-theme.css` hides the canvas by default and
+`initSnow()` exits early when it is not displayed.
