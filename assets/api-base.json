@@ -1,3 +1,6 @@
 {
-  "api": "https://grocery-deborah-chevy-manga.trycloudflare.com"
+  "api": "https://grocery-deborah-chevy-manga.trycloudflare.com",
+  "fallbacks": [
+    "https://now-keeping-respect-forms.trycloudflare.com"
+  ]
 }
