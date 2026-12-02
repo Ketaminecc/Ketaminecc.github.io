@@ -1,3 +1,6 @@
 {
-  "api": "https://eval-promised-organisations-ability.trycloudflare.com"
+  "api": "https://eval-promised-organisations-ability.trycloudflare.com",
+  "fallbacks": [
+    "https://sending-become-consulting-virtual.trycloudflare.com"
+  ]
 }
