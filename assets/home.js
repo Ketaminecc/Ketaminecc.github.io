@@ -166,6 +166,8 @@
       products = FALLBACK_PRODUCTS;
     }
     catalog = products;
+    // Let the mascot chat answer from the same live catalog.
+    window.KETAMINE_PRODUCTS = products;
     if (!products.length) {
       grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><b>No products live.</b>Check back soon.</div>';
       return;
