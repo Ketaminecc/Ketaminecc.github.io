@@ -396,3 +396,19 @@ It is a transparent PNG rendered at its natural aspect ratio; swap the file (sam
 DPI scaling. It pauses when the tab is hidden, hides on reduced-motion, and is disabled on
 the admin console via `data-snow="off"`. `offsets-theme.css` hides the canvas by default and
 `initSnow()` exits early when it is not displayed.
+
+---
+
+## 13. Mascot chat
+
+`assets/mascot-chat.js` adds **Keta**, the stand-mascot chat in the bottom-right corner.
+It runs entirely in the browser: product and price answers read the live catalog from
+`window.KETAMINE_PRODUCTS` (set by `home.js`) and fall back to the static plans when the API
+is unreachable. It also answers key, refund, and support questions and links offset questions
+to `/Offsets/`.
+
+The **Mascots** button in the header hides the launcher and stores `ketamine.mascots` in
+`localStorage`; `assets/mascot-boot.js` applies the saved choice before paint. The offsets
+site uses the same storage key, so turning mascots off on one site hides them on the other.
+The decorative hero and banner mascots were removed; the chat launcher is the only mascot
+left on the storefront.
