@@ -1273,6 +1273,83 @@ svg {
   display: none;
 }
 
+/* Christmas mascots ------------------------------------------------------- */
+
+.simple-hero {
+  position: relative;
+}
+
+.hero-mascots {
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero-mascot,
+.hero-mascot-compact,
+.offsets-banner-mascot {
+  display: block;
+  width: auto;
+  user-select: none;
+}
+
+.hero-mascot {
+  position: absolute;
+  bottom: clamp(8px, 1.4vw, 24px);
+  height: clamp(180px, 17vw, 250px);
+  filter:
+    drop-shadow(0 20px 32px rgba(0, 0, 0, 0.62))
+    drop-shadow(0 0 34px rgba(221, 51, 69, 0.09));
+}
+
+.hero-mascot-left {
+  left: clamp(-6px, 1vw, 24px);
+}
+
+.hero-mascot-right {
+  right: clamp(-6px, 1vw, 24px);
+}
+
+.hero-mascot-compact {
+  display: none;
+  margin: 0 auto 6px;
+  filter:
+    drop-shadow(0 16px 26px rgba(0, 0, 0, 0.6))
+    drop-shadow(0 0 28px rgba(221, 51, 69, 0.09));
+}
+
+.offsets-banner-wrap {
+  position: relative;
+  margin-top: clamp(30px, 5vw, 64px);
+}
+
+.offsets-banner {
+  position: relative;
+  z-index: 1;
+}
+
+.offsets-banner-mascot {
+  position: absolute;
+  z-index: 0;
+  right: clamp(18px, 6vw, 84px);
+  bottom: calc(100% - 12px);
+  height: clamp(100px, 11vw, 150px);
+  pointer-events: none;
+  filter:
+    drop-shadow(0 16px 26px rgba(0, 0, 0, 0.62))
+    drop-shadow(0 0 30px rgba(221, 51, 69, 0.1));
+}
+
+@media (max-width: 1040px) {
+  .hero-mascot {
+    display: none;
+  }
+
+  .hero-mascot-compact {
+    display: block;
+    height: clamp(112px, 16vw, 150px);
+  }
+}
+
 /* Responsive -------------------------------------------------------------- */
 
 @media (max-width: 1040px) {

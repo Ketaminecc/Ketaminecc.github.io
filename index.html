@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/assets/logo-icon.png">
   <link rel="preload" href="/assets/fonts/Minecraftia.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/styles.css?v=27">
-  <link rel="stylesheet" href="/assets/offsets-theme.css?v=1">
+  <link rel="stylesheet" href="/assets/offsets-theme.css?v=2">
 </head>
 <body class="page-home">
   <canvas id="snow" aria-hidden="true"></canvas>
@@ -45,6 +45,11 @@
 
   <main>
     <section class="simple-hero container">
+      <div class="hero-mascots" aria-hidden="true">
+        <img class="hero-mascot hero-mascot-left" src="/assets/mascots/mascot-stand.webp" alt="" width="245" height="760" decoding="async">
+        <img class="hero-mascot hero-mascot-right" src="/assets/mascots/mascot-lean.webp" alt="" width="305" height="760" decoding="async">
+        <img class="hero-mascot-compact" src="/assets/mascots/mascot-hug.webp" alt="" width="411" height="560" decoding="async">
+      </div>
       <h1>Ketamine<span>.cc</span></h1>
       <p>Encrypted licenses, delivered instantly.</p>
       <div class="hero-actions">
@@ -88,15 +93,18 @@
     </section>
 
     <section class="container simple-section" id="offsets">
-      <a class="offsets-banner" href="/Offsets/">
-        <span class="offsets-banner-icon" aria-hidden="true">&lt;/&gt;</span>
-        <span class="offsets-banner-copy">
-          <span class="offsets-banner-kicker">Live index</span>
-          <strong>Game offsets</strong>
-          <span>Search every build and download .h, .cpp, .json, .txt, or .csv.</span>
-        </span>
-        <span class="btn btn-ghost btn-small">Open offsets <span class="arrow" aria-hidden="true">→</span></span>
-      </a>
+      <div class="offsets-banner-wrap">
+        <img class="offsets-banner-mascot" src="/assets/mascots/mascot-hands.webp" alt="" width="456" height="484" loading="lazy" decoding="async" aria-hidden="true">
+        <a class="offsets-banner" href="/Offsets/">
+          <span class="offsets-banner-icon" aria-hidden="true">&lt;/&gt;</span>
+          <span class="offsets-banner-copy">
+            <span class="offsets-banner-kicker">Live index</span>
+            <strong>Game offsets</strong>
+            <span>Search every build and download .h, .cpp, .json, .txt, or .csv.</span>
+          </span>
+          <span class="btn btn-ghost btn-small">Open offsets <span class="arrow" aria-hidden="true">→</span></span>
+        </a>
+      </div>
     </section>
   </main>
 
