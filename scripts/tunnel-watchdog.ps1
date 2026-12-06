@@ -70,9 +70,25 @@ if ((Test-Path $Log) -and ((Get-Item $Log).Length -gt 2MB)) {
 # A named mutex is immune to command-line false positives: launcher shells and
 # diagnostic commands mention this script in their own arguments, which used to
 # make a fresh watchdog exit immediately.
+$script:InstanceLock = $null
 if (-not $PublishOnly) {
   $script:InstanceMutex = New-Object System.Threading.Mutex($false, 'KetamineTunnelWatchdog')
   if (-not $script:InstanceMutex.WaitOne(0)) {
+    exit
+  }
+
+  # A named mutex lives in the per-session Local\ namespace, so the SYSTEM boot
+  # watchdog and an interactive one would not see each other. Hold an exclusive
+  # file lock as well; it is machine-wide and released automatically on exit.
+  $lockPath = Join-Path $LogDir 'watchdog.lock'
+  try {
+    $script:InstanceLock = [System.IO.File]::Open(
+      $lockPath,
+      [System.IO.FileMode]::OpenOrCreate,
+      [System.IO.FileAccess]::ReadWrite,
+      [System.IO.FileShare]::None
+    )
+  } catch {
     exit
   }
 }
