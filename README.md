@@ -173,8 +173,10 @@ the same list and caches the last working base in `api.cache.txt`.
   when the primary fails, and republishes the hostnames to `assets/config.js`,
   `assets/api-base.json`, `server/.env`, and the client's `api.txt` / `api.cache.txt`.
 - Every page's CSP allows `https://*.trycloudflare.com` for the API origin.
-- `scripts/watchdog-launcher.vbs` is copied into the Windows Startup folder so the watchdog
-  starts at logon and is restarted 15 seconds after it exits.
+- `scripts/install-watchdog.ps1` registers a **Ketaminecc Watchdog** task that starts at
+  boot as SYSTEM, before sign-in, and restarts on failure. A logon task publishes the
+  current tunnel URL with the user's GitHub credential as a fallback. The boot task uses a
+  repo-scoped SSH deploy key stored under `C:\ProgramData\Ketaminecc`.
 - Tunnel hostnames rotate when cloudflared restarts; do not hardcode one elsewhere.
 - `CORS_ORIGINS` must match the **exact scheme + host** the browser uses. Include both
   `http://` and `https://` variants while a certificate is pending, or every browser API

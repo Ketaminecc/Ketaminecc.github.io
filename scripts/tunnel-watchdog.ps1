@@ -10,23 +10,44 @@
 #
 # Start it with:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\tunnel-watchdog.ps1
-# A logon Scheduled Task is registered by scripts\install-watchdog.ps1.
+# A boot Scheduled Task is registered by scripts\install-watchdog.ps1. The same
+# script with -PublishOnly is a one-shot logon publisher for tunnel URL changes.
 
 param(
   [string]$RepoRoot = 'C:\Users\angel\OneDrive\Pictures\fwaf',
   [int]$LocalPort = 3000,
   [int]$PollSeconds = 20,
-  [string]$PublicDir = 'D:\Roblox\Source\Public'
+  [string]$PublicDir = 'D:\Roblox\Source\Public',
+  [switch]$PublishOnly
 )
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $Git = 'C:\Program Files\Git\cmd\git.exe'
-$Node = 'node'
+$Node = @('C:\Program Files\nodejs\node.exe', 'node') |
+  Where-Object { $_ -eq 'node' -or (Test-Path $_) } |
+  Select-Object -First 1
 $Curl = Join-Path $env:SystemRoot 'System32\curl.exe'
-$Cloudflared = Join-Path $env:LOCALAPPDATA 'cloudflared\cloudflared.exe'
+$Cloudflared = @(
+  (Join-Path $env:LOCALAPPDATA 'cloudflared\cloudflared.exe'),
+  'C:\Users\angel\AppData\Local\cloudflared\cloudflared.exe',
+  'C:\ProgramData\cloudflared\cloudflared.exe',
+  'C:\ProgramData\Ketaminecc\cloudflared.exe'
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $Cloudflared) { $Cloudflared = 'C:\ProgramData\Ketaminecc\cloudflared.exe' }
 $CloudflaredDownload = 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'
+$SystemCredentialFile = 'C:\ProgramData\Ketaminecc\git-credentials'
+$IsSystem = ([Security.Principal.WindowsIdentity]::GetCurrent()).User.Value -eq 'S-1-5-18'
+$DeployKey = 'C:\ProgramData\Ketaminecc\deploy_key'
+$KnownHosts = 'C:\ProgramData\Ketaminecc\known_hosts'
+$SshRemote = 'git@github.com:Ketaminecc/Ketaminecc.github.io.git'
+$script:GitRemote = 'origin'
+if ($IsSystem -and (Test-Path $DeployKey)) {
+  $Ssh = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
+  $env:GIT_SSH_COMMAND = "`"$Ssh`" -i `"$DeployKey`" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=`"$KnownHosts`""
+  $script:GitRemote = $SshRemote
+}
 
 $LogDir = Join-Path $RepoRoot 'logs'
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
@@ -49,9 +70,11 @@ if ((Test-Path $Log) -and ((Get-Item $Log).Length -gt 2MB)) {
 # A named mutex is immune to command-line false positives: launcher shells and
 # diagnostic commands mention this script in their own arguments, which used to
 # make a fresh watchdog exit immediately.
-$script:InstanceMutex = New-Object System.Threading.Mutex($false, 'KetamineTunnelWatchdog')
-if (-not $script:InstanceMutex.WaitOne(0)) {
-  exit
+if (-not $PublishOnly) {
+  $script:InstanceMutex = New-Object System.Threading.Mutex($false, 'KetamineTunnelWatchdog')
+  if (-not $script:InstanceMutex.WaitOne(0)) {
+    exit
+  }
 }
 
 Write-Log 'Watchdog starting'
@@ -284,8 +307,41 @@ function Update-SiteConfig([string]$Url, [string[]]$Fallbacks) {
   return $changed
 }
 
+function Invoke-GitSync {
+  # Pull remote commits before pushing. autostash protects the modified build
+  # DLL that lives in the working tree, so a concurrent site update cannot make
+  # the tunnel publish fail.
+  & $Git fetch $script:GitRemote 'main:refs/remotes/origin/main' 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    Write-Log 'git fetch failed'
+    return $false
+  }
+
+  $behind = & $Git rev-list --count 'HEAD..origin/main' 2>$null
+  if ($behind -match '^\d+$' -and [int]$behind -gt 0) {
+    $output = & $Git -c rebase.autoStash=true pull --rebase $script:GitRemote main 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) {
+      Write-Log "git rebase failed: $($output.Trim())"
+      & $Git rebase --abort 2>&1 | Out-Null
+      return $false
+    }
+  }
+
+  return $true
+}
+
 function Publish-Config {
   $env:GIT_TERMINAL_PROMPT = '0'
+
+  # A boot task runs as SYSTEM and cannot read the interactive user's Git
+  # Credential Manager vault. The installer leaves a protected credential file
+  # in ProgramData for that case; interactive runs keep using GCM.
+  if ($IsSystem -and -not (Test-Path $DeployKey) -and (Test-Path $SystemCredentialFile)) {
+    $env:GIT_CONFIG_COUNT = '1'
+    $env:GIT_CONFIG_KEY_0 = 'credential.helper'
+    $env:GIT_CONFIG_VALUE_0 = "store --file=$SystemCredentialFile"
+  }
+
   Push-Location $RepoRoot
   try {
     & $Git add assets/config.js assets/api-base.json 2>&1 | Out-Null
@@ -294,16 +350,32 @@ function Publish-Config {
       & $Git -c "user.name=$GitUser" -c "user.email=$GitEmail" commit -q -m "chore: point api at $script:PublicUrl" 2>&1 | Out-Null
     }
 
+    if (-not (Invoke-GitSync)) { return }
+
     $ahead = & $Git log 'origin/main..HEAD' --oneline 2>&1
     if (-not $ahead) { return }
 
-    $output = & $Git push origin main 2>&1 | Out-String
-    $code = $LASTEXITCODE
-    if ($code -eq 0) {
+    $output = & $Git push $script:GitRemote 'HEAD:main' 2>&1 | Out-String
+    $firstExit = $LASTEXITCODE
+    if ($firstExit -eq 0) {
       Write-Log 'Pushed new API base to GitHub Pages'
-    } else {
-      Write-Log "git push failed (exit $code): $($output.Trim())"
+      return
     }
+
+    # Another publish may have landed between the fetch and the push.
+    if (Invoke-GitSync) {
+      $ahead = & $Git log 'origin/main..HEAD' --oneline 2>&1
+      if (-not $ahead) { return }
+      $retry = & $Git push $script:GitRemote 'HEAD:main' 2>&1 | Out-String
+      if ($LASTEXITCODE -eq 0) {
+        Write-Log 'Pushed new API base to GitHub Pages'
+        return
+      }
+      Write-Log "git push retry failed (exit $LASTEXITCODE): $($retry.Trim())"
+      return
+    }
+
+    Write-Log "git push failed (exit $firstExit): $($output.Trim())"
   } catch {
     Write-Log "Publish failed: $($_.Exception.Message)"
   } finally {
@@ -341,6 +413,23 @@ function Publish-Tunnels {
   Publish-Config
   $script:LastPublish = Get-Date
   return $true
+}
+
+# A logon pass uses the interactive user's GitHub credentials to publish the
+# URL the boot watchdog already wrote. It never starts a second API or tunnel.
+if ($PublishOnly) {
+  $configPath = Join-Path $RepoRoot 'assets\config.js'
+  if (Test-Path $configPath) {
+    $match = [regex]::Match((Get-Content -Path $configPath -Raw), "const TUNNEL_API = '([^']+)';")
+    if ($match.Success) {
+      $script:PublicUrl = $match.Groups[1].Value
+      Write-Log "Publish-only pass for $script:PublicUrl"
+      Publish-Config
+      exit
+    }
+  }
+  Write-Log 'Publish-only pass skipped: no tunnel URL in assets/config.js'
+  exit
 }
 
 while ($true) {
