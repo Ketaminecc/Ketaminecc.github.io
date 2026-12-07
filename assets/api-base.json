@@ -1,3 +1,6 @@
 {
-  "api": "https://services-inside-kyle-premises.trycloudflare.com"
+  "api": "https://services-inside-kyle-premises.trycloudflare.com",
+  "fallbacks": [
+    "https://sets-asbestos-rough-screensavers.trycloudflare.com"
+  ]
 }
