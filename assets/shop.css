@@ -27,6 +27,11 @@
   flex-shrink: 0;
 }
 
+.eyebrow-dot--soon {
+  background: var(--warn);
+  box-shadow: 0 0 9px rgba(240, 180, 41, 0.65);
+}
+
 .kicker {
   display: block;
   margin-bottom: 0.35rem;
@@ -381,6 +386,17 @@
   color: var(--ok);
 }
 
+.status-chip.soon {
+  border-color: rgba(240, 180, 41, 0.32);
+  background: var(--warn-ghost);
+  color: var(--warn);
+}
+
+.status-chip.soon i {
+  background: var(--warn);
+  box-shadow: 0 0 9px rgba(240, 180, 41, 0.65);
+}
+
 .game-card-body h3 {
   margin: 0.9rem 0 0.55rem;
   font-size: clamp(1.5rem, 3vw, 2.1rem);
@@ -720,6 +736,61 @@ a.library-card:hover .library-cta .arrow {
   color: var(--text);
 }
 
+/* Diagonal coming-soon sash: top-left to bottom-right. */
+.coming-ribbon {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.coming-ribbon > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 200%;
+  padding: 0.52rem 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-block: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(90deg, rgba(138, 10, 24, 0.96), rgba(221, 51, 69, 0.98) 50%, rgba(138, 10, 24, 0.96));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 400;
+  letter-spacing: 0.32em;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+/* ── Coming-soon notice ──────────────────────────────────────────────────── */
+
+.coming-notice {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.72rem 0.85rem;
+  border: 1px solid rgba(240, 180, 41, 0.28);
+  border-radius: 6px;
+  background: var(--warn-ghost);
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.6;
+}
+
+.coming-notice strong {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--warn);
+}
+
 /* ── Game page breadcrumb and hero ───────────────────────────────────────── */
 
 .game-breadcrumb {
@@ -804,6 +875,17 @@ a.library-card:hover .library-cta .arrow {
   border-radius: 50%;
   background: var(--ok);
   box-shadow: 0 0 8px rgba(70, 211, 154, 0.8);
+}
+
+.game-hero-status.soon {
+  border-color: rgba(240, 180, 41, 0.35);
+  background: rgba(12, 9, 5, 0.82);
+  color: var(--warn);
+}
+
+.game-hero-status.soon i {
+  background: var(--warn);
+  box-shadow: 0 0 8px rgba(240, 180, 41, 0.7);
 }
 
 .game-hero-copy h1 {
@@ -1333,6 +1415,17 @@ a.library-card:hover .library-cta .arrow {
     align-items: flex-start;
     flex-direction: column;
     gap: 0.6rem;
+  }
+
+  .coming-ribbon > span {
+    font-size: 0.54rem;
+    letter-spacing: 0.24em;
+  }
+
+  .coming-notice {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.3rem;
   }
 
   .shop-hero-copy h1 {

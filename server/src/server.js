@@ -142,6 +142,8 @@ const pages = {
   '/checkout-success.html': 'checkout-success.html',
   '/game': 'game.html',
   '/game.html': 'game.html',
+  '/rust': 'rust.html',
+  '/rust.html': 'rust.html',
   '/dashboard': 'dashboard.html',
   '/dashboard.html': 'dashboard.html',
   '/account': 'account.html',
