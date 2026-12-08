@@ -178,29 +178,34 @@
       </div>`;
   }
 
+  function supportHref() {
+    return document.getElementById("questions") ? "#questions" : "/game.html#questions";
+  }
+
   function keyAnswer() {
     return `<p>Your key appears right after checkout and is saved to your dashboard.</p>
       <div class="mascot-actions">
         <a class="mascot-button mascot-button--primary" href="/dashboard.html">Open dashboard</a>
-        <a class="mascot-button" href="#questions">Support</a>
+        <a class="mascot-button" href="${supportHref()}">Support</a>
       </div>`;
   }
 
   function refundAnswer() {
     return `<p>Licensing errors are refunded. Refunded keys are revoked, so they stop working immediately.</p>
-      <p class="mascot-hint">Need help with an order? <a class="mascot-link" href="#questions">Contact support</a>.</p>`;
+      <p class="mascot-hint">Need help with an order? <a class="mascot-link" href="${supportHref()}">Contact support</a>.</p>`;
   }
 
   function supportAnswer() {
+    const support = supportHref();
     const discord = $("[data-discord-link]");
     const discordHref = discord && discord.getAttribute("href") && discord.getAttribute("href") !== "#"
       ? discord.getAttribute("href")
-      : "#questions";
+      : support;
     return `<p>Support is on the Questions section, by email, or on Discord.</p>
       <div class="mascot-actions">
-        <a class="mascot-button mascot-button--primary" href="#questions">Support &amp; Discord</a>
+        <a class="mascot-button mascot-button--primary" href="${support}">Support &amp; Discord</a>
         <a class="mascot-button" href="mailto:support@ketaminecc.site">Email support</a>
-        ${discordHref !== "#questions" ? `<a class="mascot-button" href="${escapeHTML(discordHref)}" target="_blank" rel="noopener noreferrer">Join Discord</a>` : ""}
+        ${discordHref !== support ? `<a class="mascot-button" href="${escapeHTML(discordHref)}" target="_blank" rel="noopener noreferrer">Join Discord</a>` : ""}
       </div>`;
   }
 
