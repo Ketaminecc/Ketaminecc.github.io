@@ -1,3 +1,6 @@
 {
-  "api": "https://spoke-dramatic-rec-austin.trycloudflare.com"
+  "api": "https://spoke-dramatic-rec-austin.trycloudflare.com",
+  "fallbacks": [
+    "https://tracking-guys-website-countries.trycloudflare.com"
+  ]
 }
