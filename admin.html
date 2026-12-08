@@ -148,6 +148,33 @@
 
           <div style="display:grid;gap:1rem">
             <div class="admin-card">
+              <h3>Reseller bundle</h3>
+              <div class="form-error" id="reseller-error" role="alert"></div>
+              <form id="reseller-form">
+                <div class="field-row">
+                  <div class="field">
+                    <label for="reseller-quantity">Keys per license term</label>
+                    <input class="input" id="reseller-quantity" type="number" min="1" max="500" value="70" required>
+                  </div>
+                  <div class="field">
+                    <label for="reseller-label">Batch label</label>
+                    <input class="input" id="reseller-label" type="text" maxlength="80" placeholder="Optional, e.g. December resellers">
+                  </div>
+                </div>
+                <button class="btn btn-primary btn-block" type="submit" id="reseller-submit">Generate 70 of each &amp; download .txt</button>
+                <p class="form-note" style="margin-top:.6rem">Creates a separate reseller pool for every active license term. These keys are not used by storefront checkout; customers redeem them from their dashboard.</p>
+              </form>
+              <div id="reseller-result" hidden>
+                <hr class="hr">
+                <p class="form-note" id="reseller-summary"></p>
+                <div class="actions" style="margin-top:.6rem">
+                  <button class="btn btn-subtle btn-small" type="button" id="reseller-download">Download .txt</button>
+                  <button class="btn btn-subtle btn-small" type="button" id="reseller-copy">Copy all keys</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="admin-card">
               <h3>Redeem for a user</h3>
               <div class="form-error" id="redeem-error" role="alert"></div>
               <form id="license-redeem-form">
@@ -562,6 +589,6 @@
 
   <script src="/assets/config.js?v=27"></script>
   <script src="/assets/app.js?v=27"></script>
-  <script src="/assets/admin.js?v=28"></script>
+  <script src="/assets/admin.js?v=29"></script>
 </body>
 </html>

@@ -18,6 +18,7 @@
     licenses: [],
     users: [],
     generatedKeys: [],
+    resellerBatch: null,
     redeemedKey: '',
   };
 
@@ -51,7 +52,15 @@
       failed: 'bad',
     });
   const licensePill = (status) =>
-    pill(status, { active: 'ok', stock: 'warn', revoked: 'bad', blacklisted: 'bad', expired: 'neutral', missing: 'neutral' });
+    pill(status, {
+      active: 'ok',
+      stock: 'warn',
+      reseller: 'warn',
+      revoked: 'bad',
+      blacklisted: 'bad',
+      expired: 'neutral',
+      missing: 'neutral',
+    });
 
   function showLogin() {
     shell.hidden = true;
@@ -403,8 +412,16 @@
     const stockLine = $('#license-stock');
     if (stockLine) {
       const stock = data.stock || [];
-      stockLine.textContent = stock.length
-        ? `In stock: ${stock.map((row) => `${row.productName} ${row.count}`).join(' · ')}`
+      const reseller = data.reseller || [];
+      const pools = [];
+      if (stock.length) {
+        pools.push(`Store stock: ${stock.map((row) => `${row.productName} ${row.count}`).join(' · ')}`);
+      }
+      if (reseller.length) {
+        pools.push(`Reseller pool: ${reseller.map((row) => `${row.productName} ${row.count}`).join(' · ')}`);
+      }
+      stockLine.textContent = pools.length
+        ? pools.join(' | ')
         : 'In stock: 0. Checkout will generate keys on demand.';
     }
     const body = $('#licenses-body');
@@ -418,13 +435,13 @@
         <tr>
           <td class="num key-cell">${esc(license.key || license.preview)}</td>
           <td>${esc(license.productName || '—')}</td>
-          <td>${license.status === 'stock' ? '<span class="dim">In stock</span>' : esc(license.email || license.note || 'unassigned')}</td>
+          <td>${license.status === 'stock' ? '<span class="dim">In stock</span>' : license.status === 'reseller' ? '<span class="dim">Reseller pool</span>' : esc(license.email || license.note || 'unassigned')}</td>
           <td>${licensePill(license.status)}</td>
-          <td class="dim">${license.expiresAt ? date(license.expiresAt) : license.status === 'stock' ? `${license.durationDays || '∞'} days after purchase` : 'Never'}</td>
+          <td class="dim">${license.expiresAt ? date(license.expiresAt) : license.status === 'stock' || license.status === 'reseller' ? `${license.durationDays || '∞'} days after activation` : 'Never'}</td>
           <td>
             <div class="actions">
               <button class="btn btn-subtle btn-small" type="button" data-copy="${esc(license.key || '')}">Copy</button>
-              ${license.status === 'active' || license.status === 'stock' ? `<button class="btn btn-subtle btn-small" type="button" data-license-revoke="${esc(license.id)}">Revoke</button>` : ''}
+              ${license.status === 'active' || license.status === 'stock' || license.status === 'reseller' ? `<button class="btn btn-subtle btn-small" type="button" data-license-revoke="${esc(license.id)}">Revoke</button>` : ''}
               ${license.status !== 'blacklisted' ? `<button class="btn btn-danger btn-small" type="button" data-license-blacklist="${esc(license.id)}">Blacklist</button>` : ''}
             </div>
           </td>
@@ -490,6 +507,92 @@
     } finally {
       btn.disabled = false;
       btn.textContent = 'Generate stock';
+    }
+  }
+
+  function resellerButtonLabel() {
+    const quantity = Math.min(500, Math.max(1, Number($('#reseller-quantity').value) || 70));
+    return `Generate ${quantity} of each & download .txt`;
+  }
+
+  function resellerFilename(batch) {
+    const id = batch?.batch?.id || `reseller-${Date.now()}`;
+    return `ketamine-${id.toLowerCase()}.txt`;
+  }
+
+  function resellerText(batch) {
+    const created = new Date(batch.batch.createdAt);
+    const pad = (value) => String(value).padStart(2, '0');
+    const generated = Number.isNaN(created.getTime())
+      ? new Date().toISOString()
+      : `${created.getUTCFullYear()}-${pad(created.getUTCMonth() + 1)}-${pad(created.getUTCDate())} ${pad(
+          created.getUTCHours()
+        )}:${pad(created.getUTCMinutes())} UTC`;
+    const label = batch.batch.label ? ` - ${batch.batch.label}` : '';
+    const lines = [
+      'KETAMINE.CC - RESELLER LICENSE KEYS',
+      `Batch: ${batch.batch.id}${label}`,
+      `Generated: ${generated}`,
+      `Keys per term: ${batch.batch.quantityPerTerm}`,
+      `Total keys: ${batch.total}`,
+      '',
+      'HOW TO ACTIVATE',
+      '1. Create an account at https://www.ketaminecc.website/dashboard',
+      '2. Paste the key into "Redeem a key".',
+      'Each key works once. The license term starts when the customer redeems it.',
+      '',
+    ];
+    for (const group of batch.groups) {
+      const term = group.durationDays ? `${group.durationDays} days` : 'Lifetime';
+      lines.push('='.repeat(72));
+      lines.push(`${group.productName} - ${term} - ${group.keys.length} keys`);
+      lines.push('='.repeat(72));
+      for (const key of group.keys) lines.push(key.key);
+      lines.push('');
+    }
+    return lines.join('\r\n');
+  }
+
+  function downloadResellerText() {
+    const batch = state.resellerBatch;
+    if (!batch) return;
+    const blob = new Blob([resellerText(batch)], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = resellerFilename(batch);
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function generateResellerBatch(event) {
+    event.preventDefault();
+    clearError('reseller-error');
+    const quantity = Math.min(500, Math.max(1, Number($('#reseller-quantity').value) || 70));
+    const label = $('#reseller-label').value.trim();
+    const btn = $('#reseller-submit');
+    btn.disabled = true;
+    btn.textContent = 'Generating…';
+    try {
+      const result = await adminApi('/api/admin/licenses/reseller-batch', {
+        method: 'POST',
+        body: { quantity, label },
+      });
+      state.resellerBatch = result;
+      const summary = result.groups.map((group) => `${group.productName}: ${group.keys.length}`).join(' · ');
+      $('#reseller-summary').textContent = `${result.total} keys generated (${summary}). TXT downloaded.`;
+      $('#reseller-result').hidden = false;
+      downloadResellerText();
+      window.KET.toast(`${result.total} reseller keys generated and downloaded.`, 'ok');
+      await loadLicenses();
+    } catch (err) {
+      if (err.status !== 401) showError('reseller-error', err.message || 'Reseller batch failed.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = resellerButtonLabel();
     }
   }
 
@@ -1035,6 +1138,18 @@
     });
 
     $('#license-form').addEventListener('submit', generateLicenses);
+    $('#reseller-form').addEventListener('submit', generateResellerBatch);
+    $('#reseller-quantity').addEventListener('input', () => {
+      const btn = $('#reseller-submit');
+      if (btn && !btn.disabled) btn.textContent = resellerButtonLabel();
+    });
+    $('#reseller-download').addEventListener('click', downloadResellerText);
+    $('#reseller-copy').addEventListener('click', async () => {
+      if (!state.resellerBatch) return;
+      const keys = state.resellerBatch.groups.flatMap((group) => group.keys.map((key) => key.key));
+      const ok = await window.KET.copy(keys.join('\n'));
+      window.KET.toast(ok ? `${keys.length} reseller keys copied.` : 'Copy failed.', ok ? 'ok' : 'error');
+    });
     $('#license-redeem-form').addEventListener('submit', redeemLicenseForUser);
     $('#product-form').addEventListener('submit', saveProduct);
     $('#new-product').addEventListener('click', () => openProductModal(null));

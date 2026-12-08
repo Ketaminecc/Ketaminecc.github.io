@@ -37,7 +37,7 @@ function userForOrder(order) {
 function licenseStatus(license) {
   if (!license) return 'missing';
   if (license.status === 'revoked' || license.status === 'blacklisted') return license.status;
-  if (license.status === 'stock') return 'stock';
+  if (license.status === 'stock' || license.status === 'reseller') return license.status;
   if (!license.order_id && !license.user_id && !license.email) return 'stock';
   if (license.expires_at && license.expires_at < Date.now()) return 'expired';
   return 'active';
@@ -136,7 +136,7 @@ function issueKey({ product, order = null, userId = null, durationDays, note = n
   return { license, key };
 }
 
-function issueStockKey({ product, durationDays, note = null }) {
+function issueStockKey({ product, durationDays, note = null, status = 'stock' }) {
   const key = generateUniqueKey();
   const days = durationDays === undefined ? product.durationDays : durationDays;
   const license = createLicenseRecord({
@@ -146,7 +146,7 @@ function issueStockKey({ product, durationDays, note = null }) {
     expiresAt: null,
     durationDays: days ?? null,
     note,
-    status: 'stock',
+    status,
   });
   return { license, key };
 }

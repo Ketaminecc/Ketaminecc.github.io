@@ -256,7 +256,17 @@ router.get('/licenses', (req, res) => {
        ORDER BY count DESC`
     )
     .all();
-  res.json({ licenses: rows.map(serializeLicenseAdmin), stock });
+  const reseller = db
+    .prepare(
+      `SELECT l.product_id AS productId, COALESCE(p.name, 'Unknown') AS productName, COUNT(*) AS count
+       FROM licenses l
+       LEFT JOIN products p ON p.id = l.product_id
+       WHERE l.status = 'reseller'
+       GROUP BY l.product_id
+       ORDER BY count DESC`
+    )
+    .all();
+  res.json({ licenses: rows.map(serializeLicenseAdmin), stock, reseller });
 });
 
 router.post('/licenses/generate', (req, res) => {
@@ -291,6 +301,83 @@ router.post('/licenses/generate', (req, res) => {
 
   audit('admin', 'license.restock', product.slug, { quantity, durationDays, stockCount });
   res.status(201).json({ keys: created, product: product.name, durationDays, stockCount });
+});
+
+/* Reseller bundles are minted into their own pool so normal storefront
+   checkout cannot consume keys that were handed to a reseller. Customers
+   activate them from the dashboard like giveaway keys. */
+router.post('/licenses/reseller-batch', (req, res) => {
+  const quantity = Math.min(500, Math.max(1, Number(req.body?.quantity) || 70));
+  const label = String(req.body?.label || '').trim().slice(0, 80);
+  const products = listProducts().filter((product) => product.active);
+  if (!products.length) {
+    return res.status(409).json({ error: 'No active products to generate.' });
+  }
+
+  const createdAt = Date.now();
+  const batchId = `rsb_${new Date(createdAt).toISOString().slice(0, 10).replace(/-/g, '')}_${require('crypto')
+    .randomBytes(3)
+    .toString('hex')
+    .toUpperCase()}`;
+  const note = `Reseller ${batchId}${label ? ` - ${label}` : ''}`;
+  const groups = [];
+  let total = 0;
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const product of products) {
+      const keys = [];
+      for (let i = 0; i < quantity; i += 1) {
+        const { license, key } = issueStockKey({
+          product,
+          durationDays: product.durationDays,
+          note,
+          status: 'reseller',
+        });
+        keys.push({ id: license.id, key, preview: license.key_preview });
+      }
+      groups.push({
+        productId: product.id,
+        productName: product.name,
+        slug: product.slug,
+        durationDays: product.durationDays,
+        keys,
+      });
+      total += keys.length;
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      /* already rolled back */
+    }
+    console.error('[reseller] batch generation failed:', err);
+    return res.status(500).json({ error: 'Could not generate the reseller batch.' });
+  }
+
+  const resellerStock = db
+    .prepare(
+      `SELECT product_id AS productId, COUNT(*) AS count
+       FROM licenses
+       WHERE status = 'reseller'
+       GROUP BY product_id`
+    )
+    .all();
+
+  audit('admin', 'license.reseller_batch', batchId, {
+    quantity,
+    total,
+    products: groups.map((group) => group.slug),
+    label: label || null,
+  });
+  return res.status(201).json({
+    ok: true,
+    batch: { id: batchId, label: label || null, createdAt, quantityPerTerm: quantity },
+    total,
+    groups,
+    resellerStock,
+  });
 });
 
 /* Giveaway handout: bind a stock key to an email (or mint one when the shelf

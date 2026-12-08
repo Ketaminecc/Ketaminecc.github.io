@@ -278,8 +278,8 @@ router.get('/licenses', requireUser, (req, res) => {
   res.json({ licenses: rows.map(serializeLicenseForUser) });
 });
 
-/* Giveaway keys are issued as stock so they carry no owner. The winner signs
-   in, pastes the key here, and the key is activated onto their account. A key
+/* Giveaway and reseller keys are issued unowned. The customer signs in,
+   pastes the key here, and the key is activated onto their account. A key
    that is already active on another account stays where it is. */
 router.post(
   '/licenses/redeem',
@@ -332,7 +332,8 @@ router.post(
     if (row.status === 'revoked' || row.status === 'blacklisted') {
       return res.status(403).json({ error: 'This license is no longer valid.' });
     }
-    if (row.status !== 'stock') {
+    const source = row.status === 'reseller' ? 'reseller' : 'stock';
+    if (row.status !== 'stock' && row.status !== 'reseller') {
       return res.status(409).json({ error: 'This license cannot be redeemed.' });
     }
     if (row.user_id || (ownerEmail && ownerEmail !== accountEmail)) {
@@ -348,7 +349,7 @@ router.post(
       .prepare(
         `UPDATE licenses
             SET status = 'active', user_id = ?, email = ?, issued_at = ?, expires_at = ?
-          WHERE id = ? AND status = 'stock'`
+          WHERE id = ? AND status IN ('stock', 'reseller')`
       )
       .run(req.user.id, req.user.email, now, expiresAt, row.id);
     if (!result.changes) {
@@ -367,7 +368,7 @@ router.post(
     audit(`user:${req.user.email}`, 'license.redeem', row.id, {
       preview: row.key_preview,
       product: row.product_id,
-      source: 'stock',
+      source,
       ip: req.ip,
     });
     let plain = null;
@@ -379,7 +380,7 @@ router.post(
     return res.json({
       ok: true,
       already: false,
-      source: 'stock',
+      source,
       license: serializeLicenseForUser(fresh),
       key: plain,
     });

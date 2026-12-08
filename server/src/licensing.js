@@ -103,7 +103,8 @@ function statusError(status) {
     case 'blacklisted':
       return 'This license has been blacklisted.';
     case 'stock':
-      return 'This license has not been activated yet. Contact support.';
+    case 'reseller':
+      return 'This license has not been activated yet. Redeem it from your dashboard.';
     case 'missing':
       return 'This license is no longer attached to an order. Contact support.';
     default:
