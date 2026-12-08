@@ -8,7 +8,8 @@ No Cloudflare, no external auth provider, no card data on this server.
 
 ```
 fwaf/
-├─ index.html                 storefront
+├─ index.html                 storefront / game catalog
+├─ game.html                  CS2 game page and license plans
 ├─ login.html                 sign in / create account
 ├─ checkout.html              order review + payment
 ├─ checkout-success.html      license delivery
@@ -50,7 +51,7 @@ The database and all generated keys live in `server/data/store.db`.
 
 ## 2. How the purchase flow works
 
-1. Visitor clicks **Purchase** → `checkout.html`.
+1. Visitor picks a game on `index.html`, then a plan on `game.html` → `checkout.html`.
 2. Not signed in yet → forced to `login.html?next=/checkout?product=…`.
 3. Signed in → order is created as `pending`, Stripe Checkout opens. With manual payments
    enabled the order is created as `awaiting_payment` and the buyer gets payment instructions

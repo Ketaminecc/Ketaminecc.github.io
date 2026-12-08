@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090909">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.ketaminecc.website https://api.ketaminecc.site https://*.lhr.life https://*.tunnelmole.net https://*.trycloudflare.com; base-uri 'self'; form-action 'self' https://checkout.stripe.com">
+  <title>CS2 Internal Licenses — Ketamine.cc</title>
+  <meta name="description" content="Buy a CS2 Internal license from $5.99. Weekly, monthly, or lifetime access with instant encrypted key delivery and free public CS2 offsets.">
+  <meta property="og:title" content="CS2 Internal Licenses — Ketamine.cc">
+  <meta property="og:description" content="The full CS2 internal build. Weekly, monthly, or lifetime — delivered instantly to your dashboard.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://www.ketaminecc.website/assets/game-cs2-box.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/logo-icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/logo-icon.png">
+  <link rel="preload" href="/assets/fonts/Minecraftia.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="/assets/game-cs2-box.jpg" as="image">
+  <link rel="stylesheet" href="/assets/styles.css?v=27">
+  <link rel="stylesheet" href="/assets/offsets-theme.css?v=4">
+  <link rel="stylesheet" href="/assets/shop.css?v=1">
+  <script src="/assets/mascot-boot.js?v=1"></script>
+</head>
+<body class="page-home page-shop page-game">
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/" aria-label="Ketamine.cc">
+        <span class="brand-mark">
+          <img class="brand-logo" src="/assets/logo.png" alt="" width="36" height="34">
+          <img class="santa-hat" src="/assets/santa-hat.png" alt="" width="26" height="24">
+        </span>
+        <span class="brand-name">Ketamine<span>.cc</span></span>
+      </a>
+
+      <nav class="main-nav" id="main-nav" aria-label="Primary">
+        <a href="/#games">Games</a>
+        <a href="/#questions">Questions</a>
+        <a href="/Offsets/">Offsets</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="mascot-toggle" type="button" data-mascot-toggle aria-pressed="true" aria-label="Hide mascots" title="Hide mascots">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M5 4.5 7.8 9h8.4L19 4.5V14a5 5 0 0 1-5 5h-4a5 5 0 0 1-5-5V4.5Z"></path>
+            <path d="M9.5 12.5h.01"></path>
+            <path d="M14.5 12.5h.01"></path>
+            <path d="M9.5 16c1.5 1 3.5 1 5 0"></path>
+          </svg>
+          <span>Mascots</span>
+        </button>
+        <a class="btn btn-ghost btn-small" data-auth="guest" href="/login.html">Sign in</a>
+        <a class="btn btn-primary btn-small" data-auth="user" hidden href="/dashboard.html">Dashboard</a>
+        <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="main-nav"><span></span></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <nav class="game-breadcrumb container" aria-label="Breadcrumb">
+      <a href="/">Store</a>
+      <span aria-hidden="true">/</span>
+      <a href="/#games">Games</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Counter-Strike 2</span>
+    </nav>
+
+    <section class="game-hero container">
+      <div class="game-hero-art">
+        <img src="/assets/game-cs2-box.jpg" alt="CS2 Internal box art" width="1240" height="1754" fetchpriority="high">
+        <span class="game-hero-status"><i aria-hidden="true"></i>Available</span>
+      </div>
+      <div class="game-hero-copy">
+        <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Counter-Strike 2</span>
+        <h1>CS2 <span>Internal</span></h1>
+        <p class="lead">The full internal build for Counter-Strike 2. One loader, one menu, and a license minted for CS2 — no cross-game keys, no subscription.</p>
+        <ul class="game-feature-list">
+          <li>Loader and internal menu</li>
+          <li>Instant encrypted key delivery</li>
+          <li>Keys stored in your dashboard</li>
+          <li>Free CS2 offsets for every build</li>
+        </ul>
+        <div class="game-meta">
+          <span><b data-plan-count>3</b> license terms</span>
+          <span><b data-from-price>$5.99</b> starting price</span>
+          <span><b>Instant</b> delivery</span>
+        </div>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#plans">Choose a license <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="/Offsets/game.html?game=cs2">Free CS2 offsets</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="shop-section container" id="plans">
+      <div class="shop-section-head">
+        <div>
+          <span class="kicker">Licenses</span>
+          <h2>Choose your term</h2>
+        </div>
+        <span class="section-meta">Instant delivery</span>
+      </div>
+      <div class="license-grid" id="plan-grid">
+        <div class="license-skeleton"></div>
+        <div class="license-skeleton"></div>
+        <div class="license-skeleton"></div>
+      </div>
+      <p class="license-note"><b>One game, one key.</b> Every plan unlocks the same CS2 internal build; terms differ by length only. Your key appears in the dashboard as soon as payment clears.</p>
+    </section>
+
+    <section class="shop-section container">
+      <div class="game-info-band">
+        <div><span>Game</span><strong>Counter-Strike 2</strong></div>
+        <div><span>Build</span><strong>Internal</strong></div>
+        <div><span>Delivery</span><strong>Instant key</strong></div>
+        <div><span>Offsets</span><strong>Free &amp; public</strong></div>
+      </div>
+    </section>
+
+    <section class="shop-section container">
+      <div class="game-steps">
+        <article class="game-step">
+          <span>01</span>
+          <h3>Pick your term</h3>
+          <p>Weekly, monthly, or lifetime. The game is already set to CS2, so the key cannot land on the wrong title.</p>
+        </article>
+        <article class="game-step">
+          <span>02</span>
+          <h3>Check out once</h3>
+          <p>Pay with the method shown at checkout. One payment, no subscription, and no stored card details.</p>
+        </article>
+        <article class="game-step">
+          <span>03</span>
+          <h3>Grab your key</h3>
+          <p>The encrypted key appears after checkout and stays in your dashboard for the life of the license.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="shop-section container" id="questions">
+      <div class="shop-section-head">
+        <div>
+          <span class="kicker">Support</span>
+          <h2>CS2 questions</h2>
+        </div>
+        <span class="section-meta">Before you buy</span>
+      </div>
+      <div class="question-grid">
+        <article class="question-card">
+          <h3>How fast is delivery?</h3>
+          <p>Immediately after payment clears. The key is shown on the confirmation page and saved to your dashboard.</p>
+        </article>
+        <article class="question-card">
+          <h3>Does the key work on other games?</h3>
+          <p>No. Licenses are minted per game, and this one is CS2 only. That keeps delivery and setup docs exact.</p>
+        </article>
+        <article class="question-card">
+          <h3>Need help?</h3>
+          <p><a class="link" href="mailto:support@ketaminecc.site" data-support-email>support@ketaminecc.site</a> or <a class="link" href="#" data-discord-link>Discord</a>. Include your order number.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shop-footer container">
+    <span>© <span data-year>2026</span> Ketamine.cc</span>
+    <nav aria-label="Footer">
+      <a href="/#games">All games</a>
+      <a href="/Offsets/">Offsets</a>
+      <a href="mailto:support@ketaminecc.site" data-support-email>support@ketaminecc.site</a>
+      <a href="#" data-discord-link>Discord</a>
+    </nav>
+  </footer>
+
+  <script src="/assets/config.js?v=27"></script>
+  <script src="/assets/app.js?v=27"></script>
+  <script src="/assets/catalog.js?v=1"></script>
+  <script src="/assets/game.js?v=1"></script>
+  <script src="/assets/mascot-chat.js?v=3" defer></script>
+</body>
+</html>

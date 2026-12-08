@@ -156,7 +156,7 @@
       <ul class="mascot-products">${productBullets()}</ul>
       <p class="mascot-hint">Every plan unlocks the full feature set and instant key delivery.</p>
       <div class="mascot-actions">
-        <a class="mascot-button mascot-button--primary" href="#products">See all plans</a>
+        <a class="mascot-button mascot-button--primary" href="/game.html#plans">See all plans</a>
         <a class="mascot-button" href="${OFFSETS}">Browse free offsets</a>
       </div>`;
   }
@@ -214,7 +214,7 @@
         <p class="mascot-hint">${note}</p>
         <div class="mascot-actions">
           <a class="mascot-button mascot-button--primary" href="${escapeHTML(href)}">Open ${escapeHTML(game.name)} offsets</a>
-          ${game.slug === "cs2" ? `<a class="mascot-button" href="#products">See CS2 licenses</a>` : ""}
+          ${game.slug === "cs2" ? `<a class="mascot-button" href="/game.html#plans">See CS2 licenses</a>` : ""}
         </div>`;
     }
 

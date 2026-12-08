@@ -65,7 +65,7 @@
 
     if (!licenses.length) {
       list.innerHTML =
-        '<div class="empty-state"><b>No keys yet.</b>Buy a plan and your key appears here instantly.<br><a class="link" href="/#products" style="display:inline-block;margin-top:.7rem">View products</a></div>';
+        '<div class="empty-state"><b>No keys yet.</b>Buy a plan and your key appears here instantly.<br><a class="link" href="/game.html#plans" style="display:inline-block;margin-top:.7rem">View products</a></div>';
       return;
     }
 

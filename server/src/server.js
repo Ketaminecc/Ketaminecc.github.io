@@ -140,6 +140,8 @@ const pages = {
   '/checkout.html': 'checkout.html',
   '/checkout-success': 'checkout-success.html',
   '/checkout-success.html': 'checkout-success.html',
+  '/game': 'game.html',
+  '/game.html': 'game.html',
   '/dashboard': 'dashboard.html',
   '/dashboard.html': 'dashboard.html',
   '/account': 'account.html',
