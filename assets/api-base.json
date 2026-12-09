@@ -1,6 +1,6 @@
 {
-  "api": "https://spoke-dramatic-rec-austin.trycloudflare.com",
+  "api": "https://browser-handling-wallpapers-sink.trycloudflare.com",
   "fallbacks": [
-    "https://browser-handling-wallpapers-sink.trycloudflare.com"
+    "https://spoke-dramatic-rec-austin.trycloudflare.com"
   ]
 }
