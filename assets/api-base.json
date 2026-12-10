@@ -1,6 +1,6 @@
 {
-  "api": "https://farms-overnight-attitude-colony.trycloudflare.com",
+  "api": "https://professionals-zone-send-harry.trycloudflare.com",
   "fallbacks": [
-    "https://professionals-zone-send-harry.trycloudflare.com"
+    "https://farms-overnight-attitude-colony.trycloudflare.com"
   ]
 }
