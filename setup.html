@@ -70,6 +70,13 @@
                 <small>internal loader</small>
               </span>
             </button>
+            <button class="docs-link" type="button" data-doc="rust" aria-pressed="false">
+              <img class="docs-link-icon" src="/assets/game-rust.webp" alt="" width="34" height="34">
+              <span class="docs-link-copy">
+                <b>Rust</b>
+                <small>external loader</small>
+              </span>
+            </button>
           </nav>
 
           <div class="docs-side-block">
@@ -85,24 +92,24 @@
             <header class="docs-doc-head">
               <div>
                 <span class="setup-kicker">Counter-Strike 2</span>
-                <h2>CS2 internal — install</h2>
+                <h2>CS2 internal — setup</h2>
               </div>
               <span class="pill ok">Loader + in-game menu</span>
             </header>
-            <p class="docs-lead">Loader plus in-game menu. Sign in once; the module updates itself.</p>
+            <p class="docs-lead">Internal loader with an in-game menu. Sign in once; the loader keeps the module current.</p>
 
-            <h3 class="docs-h" id="cs2-requirements">01 · Needs</h3>
+            <h3 class="docs-h" id="cs2-requirements">01 · Before you start</h3>
             <ul class="docs-list">
               <li>Windows 10/11, 64-bit.</li>
-              <li>Active <b>CS2</b> key.</li>
-              <li>Antivirus off, or the folder excluded.</li>
+              <li>An active <b>CS2</b> key.</li>
+              <li>Antivirus off, or the loader folder excluded.</li>
             </ul>
             <div class="setup-actions">
               <a class="btn btn-subtle btn-small" href="https://aka.ms/vs/17/release/vc_redist.x64.exe" target="_blank" rel="noopener">C++ redist x64</a>
             </div>
 
             <h3 class="docs-h" id="cs2-download">02 · Download</h3>
-            <p>ZIP contains the loader, <code>models</code> and <code>hitsounds</code>. Extract it — never run it from inside the zip.</p>
+            <p>Download the ZIP, then extract it to a permanent folder. Never run the loader from inside the ZIP.</p>
             <div class="setup-actions">
               <button class="btn btn-primary btn-small" type="button" data-download="cs2">Download CS2 loader</button>
               <span class="setup-note">Windows x64 · ZIP</span>
@@ -113,7 +120,7 @@
             <ol class="docs-steps">
               <li>
                 <b>Extract</b>
-                <p>Any permanent folder, e.g. <code>Documents\ketamine</code>.</p>
+                <p>Use a permanent folder, e.g. <code>Documents\ketamine</code>.</p>
               </li>
               <li>
                 <b>Run as administrator</b>
@@ -121,7 +128,7 @@
               </li>
               <li>
                 <b>Sign in</b>
-                <p>Email from your order + key from <a class="link" href="/dashboard.html">Keys</a>.</p>
+                <p>Use the email from your order and the <code>KET-…</code> key from <a class="link" href="/dashboard.html">Keys</a>.</p>
               </li>
             </ol>
             <div class="setup-credentials">
@@ -133,7 +140,7 @@
             <ol class="docs-steps">
               <li>
                 <b>Open CS2</b>
-                <p>Through Steam. The loader can start it for you.</p>
+                <p>Launch it through Steam. The loader can start it for you.</p>
               </li>
               <li>
                 <b>Press Inject</b>
@@ -141,13 +148,106 @@
               </li>
               <li>
                 <b>Open the menu</b>
-                <p><code>INSERT</code> in game.</p>
+                <p>Press <code>INSERT</code> in game.</p>
               </li>
             </ol>
 
             <div class="docs-callout">
-              <b>Failed?</b>
-              <p><code>loader.log</code> next to the exe names the step that failed.</p>
+              <b>Loader failed?</b>
+              <p><code>loader.log</code> next to the exe names the step that failed. Send it with your order number if you need help.</p>
+            </div>
+          </article>
+
+          <!-- ────────────────────────────────────────────── Rust -->
+          <article class="panel docs-doc" data-doc-panel="rust" hidden>
+            <header class="docs-doc-head">
+              <div>
+                <span class="setup-kicker">Rust</span>
+                <h2>Rust external — setup</h2>
+              </div>
+              <span class="pill ok">External + in-game menu</span>
+            </header>
+            <p class="docs-lead">One loader for the Rust external. Sign in, press Launch, and the loader fetches the current client and driver for you.</p>
+
+            <h3 class="docs-h">01 · Before you start</h3>
+            <ul class="docs-list">
+              <li>Windows 10/11, 64-bit.</li>
+              <li>An active <b>Rust</b> key.</li>
+              <li>Antivirus off, or the loader folder excluded.</li>
+              <li><b>Microsoft Vulnerable Driver Blocklist</b> off.</li>
+            </ul>
+            <div class="setup-actions">
+              <a class="btn btn-subtle btn-small" href="https://aka.ms/vs/17/release/vc_redist.x64.exe" target="_blank" rel="noopener">C++ redist x64</a>
+            </div>
+            <p class="setup-note">Install this only if Windows reports a missing DLL.</p>
+            <div class="docs-callout">
+              <b>Only two protections need changing</b>
+              <p>Turn off your antivirus and the Microsoft Vulnerable Driver Blocklist. The loader does not need any other Windows setting disabled.</p>
+            </div>
+
+            <h3 class="docs-h">02 · Download</h3>
+            <p>Download <code>Rust.exe</code> and keep it in a permanent folder, e.g. <code>Documents\ketamine-rust</code>. Do not run it from your Downloads folder.</p>
+            <div class="setup-actions">
+              <button class="btn btn-primary btn-small" type="button" data-download="rust">Download Rust loader</button>
+              <span class="setup-note">Windows x64 · EXE</span>
+            </div>
+            <p class="setup-note" data-download-status aria-live="polite">Each click issues a private link that expires after one use.</p>
+
+            <h3 class="docs-h">03 · Turn off protections</h3>
+            <ol class="docs-steps">
+              <li>
+                <b>Antivirus</b>
+                <p>Windows Security → Virus &amp; threat protection → Manage settings → <b>Real-time protection off</b>. Using third-party antivirus? Disable its shields, or add the loader folder as an exclusion.</p>
+              </li>
+              <li>
+                <b>Microsoft Vulnerable Driver Blocklist</b>
+                <p>Windows Security → Device security → Core isolation details → <b>Microsoft Vulnerable Driver Blocklist off</b>. Restart Windows after changing it.</p>
+              </li>
+            </ol>
+            <div class="docs-callout">
+              <b>Blocklist still on?</b>
+              <p>If the toggle is unavailable, open Registry Editor and set <code>HKLM\SYSTEM\CurrentControlSet\Control\CI\Config\VulnerableDriverBlocklistEnable</code> to <code>0</code>, then restart.</p>
+            </div>
+
+            <h3 class="docs-h">04 · Sign in</h3>
+            <ol class="docs-steps">
+              <li>
+                <b>Close Rust first</b>
+                <p>The loader starts the game for you. Close it if it is already running.</p>
+              </li>
+              <li>
+                <b>Run as administrator</b>
+                <p>Right-click <code>Rust.exe</code> → <b>Run as administrator</b>. If SmartScreen appears, choose <b>More info</b> → <b>Run anyway</b>.</p>
+              </li>
+              <li>
+                <b>Press Launch</b>
+                <p>Use the email from your order and the <code>RUST-…</code> key from <a class="link" href="/dashboard.html">Keys</a>. Wait for the license check to finish.</p>
+              </li>
+            </ol>
+            <div class="setup-credentials">
+              <span><b>Email</b><code>the email on your order</code></span>
+              <span><b>License</b><code>RUST-xxxxx-xxxxx-xxxxx-xxxxx</code></span>
+            </div>
+
+            <h3 class="docs-h">05 · In game</h3>
+            <ol class="docs-steps">
+              <li>
+                <b>Wait for the load</b>
+                <p>The loader downloads the current client and driver, then starts Rust.</p>
+              </li>
+              <li>
+                <b>Open the menu</b>
+                <p>Press <code>INSERT</code> to show or hide the menu.</p>
+              </li>
+              <li>
+                <b>Close cleanly</b>
+                <p>Close Rust before closing the loader.</p>
+              </li>
+            </ol>
+
+            <div class="docs-callout">
+              <b>Driver failed?</b>
+              <p><code>Driver could not be mapped</code> means antivirus or the Vulnerable Driver Blocklist is still active. Turn both off, restart Windows, and run <code>Rust.exe</code> as administrator.</p>
             </div>
           </article>
 
@@ -158,6 +258,6 @@
 
   <script src="/assets/config.js?v=27"></script>
   <script src="/assets/app.js?v=27"></script>
-  <script src="/assets/setup.js?v=27"></script>
+  <script src="/assets/setup.js?v=28"></script>
 </body>
 </html>

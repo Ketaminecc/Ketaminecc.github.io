@@ -9,7 +9,7 @@
   const licenseMeta = document.getElementById('setup-license-meta');
   const licenseGames = document.getElementById('setup-license-games');
 
-  const GAME_LABEL = { cs2: 'Counter-Strike 2' };
+  const GAME_LABEL = { cs2: 'Counter-Strike 2', rust: 'Rust' };
   const panels = Array.from(document.querySelectorAll('[data-doc-panel]'));
   const links = Array.from(document.querySelectorAll('[data-doc]'));
 
