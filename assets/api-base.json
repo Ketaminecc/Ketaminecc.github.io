@@ -1,3 +1,6 @@
 {
-  "api": "https://stat-another-chen-expressed.trycloudflare.com"
+  "api": "https://stat-another-chen-expressed.trycloudflare.com",
+  "fallbacks": [
+    "https://studios-pepper-neural-livecam.trycloudflare.com"
+  ]
 }
