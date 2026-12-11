@@ -1,6 +1,3 @@
 {
-  "api": "https://adding-hair-inches-nations.trycloudflare.com",
-  "fallbacks": [
-    "https://stat-another-chen-expressed.trycloudflare.com"
-  ]
+  "api": "https://adding-hair-inches-nations.trycloudflare.com"
 }
