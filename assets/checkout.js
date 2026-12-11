@@ -10,6 +10,7 @@
   const couponNote = document.getElementById('coupon-note');
   const useBalanceInput = document.getElementById('use-balance');
   const balanceAmount = document.getElementById('balance-amount');
+  const balanceNote = document.getElementById('balance-note');
 
   let product = null;
   let catalog = [];
@@ -21,6 +22,12 @@
   let couponError = '';
   let quote = null;
   let quoteSeq = 0;
+  // Store credit is applied by default, but only once: if the buyer unchecks
+  // it, later quote refreshes must not quietly turn it back on.
+  let balanceTouched = false;
+  let balanceAutoApplied = false;
+  let paymentModeDefault = 'Stripe';
+  let paymentNoteDefault = 'Encrypted in transit · signed payment webhook';
 
   // The key is minted for one game; the platform is part of the order, not an
   // afterthought. There is deliberately no default: a buyer has to pick the
@@ -75,10 +82,22 @@
   }
 
   function baseLabel() {
-    if (quote && quote.totalCents === 0) return 'Complete order — $0';
+    if (payments === 'disabled') return 'Payments offline';
+    if (quote) {
+      const total = Math.max(0, Number(quote.totalCents) || 0);
+      const credit = Math.max(0, Number(quote.balanceAppliedCents) || 0);
+      if (total === 0) {
+        return credit > 0 ? 'Pay with store credit — $0' : 'Complete order — $0';
+      }
+      if (credit > 0) {
+        const rest = money(total);
+        if (payments === 'demo') return `Complete demo checkout — ${rest} after credit`;
+        if (payments === 'manual') return `Create order — ${rest} after credit`;
+        return `Pay ${rest} after store credit`;
+      }
+    }
     if (payments === 'demo') return 'Complete demo checkout';
     if (payments === 'manual') return 'Create order & pay';
-    if (payments === 'disabled') return 'Payments offline';
     return 'Continue to Stripe';
   }
 
@@ -107,10 +126,85 @@
     balanceAmount.textContent = money(available);
     useBalanceInput.disabled = available <= 0;
     if (available <= 0) useBalanceInput.checked = false;
+    paintBalanceNote();
   }
 
   function useBalanceWanted() {
     return Boolean(useBalanceInput.checked) && Number(balance.availableCents) > 0;
+  }
+
+  function autoApplyBalance() {
+    if (balanceAutoApplied) return;
+    balanceAutoApplied = true;
+    if (!balanceTouched && Number(balance.availableCents) > 0) {
+      useBalanceInput.checked = true;
+    }
+  }
+
+  function paintBalanceNote() {
+    if (!balanceNote) return;
+    const available = Math.max(0, Number(balance.availableCents) || 0);
+    if (available <= 0) {
+      balanceNote.textContent =
+        'No store credit yet — advent prizes and cash conversions are added here.';
+      return;
+    }
+    if (!useBalanceWanted()) {
+      balanceNote.textContent = `${money(
+        available
+      )} available — check the box to apply it to this order.`;
+      return;
+    }
+    if (!quote) {
+      balanceNote.textContent = `${money(available)} available — applying it to this order…`;
+      return;
+    }
+    const credit = Math.max(0, Number(quote.balanceAppliedCents) || 0);
+    const total = Math.max(0, Number(quote.totalCents) || 0);
+    if (total === 0) {
+      balanceNote.textContent =
+        credit > 0
+          ? `Your store credit covers the full order (${money(credit)} applied). No card needed.`
+          : 'This order is fully covered — no card needed.';
+      return;
+    }
+    balanceNote.textContent =
+      credit > 0
+        ? `${money(credit)} in store credit applied — ${money(total)} left to pay.`
+        : `${money(available)} available and will be applied to this order.`;
+  }
+
+  function paintPaymentMode() {
+    const modeEl = document.getElementById('payment-mode');
+    const noteEl = document.getElementById('payment-note');
+    const cardLine = document.getElementById('card-data-line');
+    if (!modeEl) return;
+    const hasQuote = Boolean(quote);
+    const credit = hasQuote ? Math.max(0, Number(quote.balanceAppliedCents) || 0) : 0;
+    const total = hasQuote ? Math.max(0, Number(quote.totalCents) || 0) : null;
+
+    if (payments === 'disabled') {
+      modeEl.textContent = paymentModeDefault;
+      if (noteEl) noteEl.textContent = paymentNoteDefault;
+      return;
+    }
+    if (hasQuote && total === 0 && credit > 0) {
+      modeEl.textContent = 'Store credit';
+      if (noteEl) noteEl.textContent = 'Paid in full with store credit · instant delivery';
+      if (cardLine) cardLine.hidden = true;
+      return;
+    }
+    if (hasQuote && credit > 0) {
+      modeEl.textContent = `${paymentModeDefault} + credit`;
+      if (noteEl) {
+        noteEl.textContent = `${money(credit)} store credit applied · ${money(total)} due at checkout`;
+      }
+      if (cardLine) cardLine.hidden = payments === 'manual';
+      return;
+    }
+    modeEl.textContent = paymentModeDefault;
+    if (noteEl) noteEl.textContent = paymentNoteDefault;
+    if (cardLine) cardLine.hidden = payments === 'manual';
   }
 
   function setCouponNote(text, isError) {
@@ -227,6 +321,8 @@
       balanceLine.hidden = true;
       total.textContent = '—';
       total.classList.remove('holiday-total');
+      paintBalanceNote();
+      paintPaymentMode();
       return;
     }
 
@@ -259,6 +355,8 @@
     const totalCents = quote ? quote.totalCents : Number(product.priceCents);
     total.textContent = money(totalCents, currency);
     total.classList.toggle('holiday-total', saleDiscount > 0 || couponDiscount > 0 || balanceApplied > 0);
+    paintBalanceNote();
+    paintPaymentMode();
   }
 
   const methodMeta = {
@@ -304,25 +402,26 @@
 
     if (holiday?.user?.balance) {
       balance = holiday.user.balance;
-      paintsBalance();
     }
+    paintsBalance();
+    autoApplyBalance();
 
     const demoBanner = document.getElementById('demo-banner');
     if (payments === 'demo') {
       demoBanner.hidden = false;
-      document.getElementById('payment-mode').textContent = 'Demo';
+      paymentModeDefault = 'Demo';
     } else if (payments === 'disabled') {
       showError('Payments are not configured yet. Contact support and we will finish the order manually.');
       payBlocked = true;
-      document.getElementById('payment-mode').textContent = 'Offline';
+      paymentModeDefault = 'Offline';
     } else if (payments === 'manual') {
       document.getElementById('manual-banner').hidden = false;
       document.getElementById('card-data-line').hidden = true;
-      document.getElementById('payment-mode').textContent = 'Manual';
-      document.getElementById('payment-note').textContent = 'Pay externally · key issued after confirmation';
+      paymentModeDefault = 'Manual';
+      paymentNoteDefault = 'Pay externally · key issued after confirmation';
       renderManualMethods();
     } else {
-      document.getElementById('payment-mode').textContent = 'Stripe';
+      paymentModeDefault = 'Stripe';
     }
 
     if (params.get('canceled') === '1') document.getElementById('cancel-banner').hidden = false;
@@ -349,6 +448,8 @@
   });
 
   useBalanceInput.addEventListener('change', () => {
+    balanceTouched = true;
+    paintBalanceNote();
     refreshQuote();
   });
 

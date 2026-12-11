@@ -110,9 +110,12 @@
               </div>
               <label class="checkout-check" for="use-balance">
                 <input type="checkbox" id="use-balance">
-                <span>Use my store balance</span>
+                <span>Pay with store credit</span>
                 <b id="balance-amount">$0.00</b>
               </label>
+              <p class="form-note" id="balance-note" style="margin:0">
+                Store credit from advent prizes and cash conversions is applied here.
+              </p>
             </div>
 
             <div class="pay-methods" id="manual-methods" hidden></div>
@@ -158,7 +161,7 @@
               <span class="discount" id="summary-coupon">—</span>
             </div>
             <div class="summary-line" id="balance-line" hidden>
-              <span>Store balance</span>
+              <span>Store credit</span>
               <span class="discount" id="summary-balance">—</span>
             </div>
             <div class="summary-total">
@@ -176,6 +179,6 @@
 
   <script src="/assets/config.js?v=27"></script>
   <script src="/assets/app.js?v=31"></script>
-  <script src="/assets/checkout.js?v=30"></script>
+  <script src="/assets/checkout.js?v=32"></script>
 </body>
 </html>
