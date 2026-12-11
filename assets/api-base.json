@@ -1,3 +1,6 @@
 {
-  "api": "https://adding-hair-inches-nations.trycloudflare.com"
+  "api": "https://adding-hair-inches-nations.trycloudflare.com",
+  "fallbacks": [
+    "https://with-laughing-marriage-mesa.trycloudflare.com"
+  ]
 }
