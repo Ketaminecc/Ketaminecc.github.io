@@ -498,7 +498,7 @@
       : '<div class="container holiday-promo-inner">' +
         '<span class="holiday-promo-tag">Advent calendar</span>' +
         '<b>One prize every day until Christmas</b>' +
-        '<span class="holiday-promo-ends">One door per UTC day</span>' +
+        '<span class="holiday-promo-ends">Missed doors stay open</span>' +
         '<a class="holiday-promo-link" href="/advent.html">Open advent calendar <span aria-hidden="true">→</span></a>' +
         '</div>';
     header.parentNode.insertBefore(bar, header);

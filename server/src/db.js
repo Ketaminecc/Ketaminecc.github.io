@@ -170,8 +170,7 @@ db.exec(`
     license_id TEXT,
     cash_id TEXT,
     created_at INTEGER NOT NULL,
-    UNIQUE(user_id, day),
-    UNIQUE(user_id, claim_date)
+    UNIQUE(user_id, day)
   );
 
   CREATE TABLE IF NOT EXISTS advent_cash_prizes (
@@ -198,7 +197,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_balance_order ON balance_ledger(order_id);
   CREATE INDEX IF NOT EXISTS idx_coupons_user ON coupons(user_id, active);
   CREATE INDEX IF NOT EXISTS idx_coupons_code ON coupons(code);
-  CREATE INDEX IF NOT EXISTS idx_advent_user ON advent_claims(user_id, claim_date);
+  CREATE INDEX IF NOT EXISTS idx_advent_user ON advent_claims(user_id, day);
   CREATE INDEX IF NOT EXISTS idx_advent_cash_status ON advent_cash_prizes(status, created_at);
 `);
 
@@ -233,6 +232,56 @@ function createLicenseTable(table, game) {
     CREATE INDEX IF NOT EXISTS idx_${table}_email ON ${table}(email);
     CREATE INDEX IF NOT EXISTS idx_${table}_product_status ON ${table}(product_id, status);
   `);
+}
+
+/* The first advent build allowed only one door per UTC day. That rule was
+   removed so players can catch up on every missed door, but SQLite cannot drop
+   a table constraint in place. Rebuild once and keep every existing claim. */
+function ensureAdventStorage() {
+  const row = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'advent_claims'")
+    .get();
+  if (!row || !/UNIQUE\s*\(\s*user_id\s*,\s*claim_date\s*\)/i.test(row.sql)) return;
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.exec(`
+      ALTER TABLE advent_claims RENAME TO advent_claims_old;
+      CREATE TABLE advent_claims (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        day INTEGER NOT NULL,
+        claim_date TEXT NOT NULL,
+        prize_type TEXT NOT NULL,
+        prize_value INTEGER,
+        prize_label TEXT NOT NULL,
+        detail TEXT,
+        status TEXT NOT NULL DEFAULT 'fulfilled',
+        coupon_code TEXT,
+        license_id TEXT,
+        cash_id TEXT,
+        created_at INTEGER NOT NULL,
+        UNIQUE(user_id, day)
+      );
+      INSERT INTO advent_claims
+        (id, user_id, day, claim_date, prize_type, prize_value, prize_label, detail, status,
+         coupon_code, license_id, cash_id, created_at)
+      SELECT id, user_id, day, claim_date, prize_type, prize_value, prize_label, detail, status,
+             coupon_code, license_id, cash_id, created_at
+        FROM advent_claims_old;
+      DROP TABLE advent_claims_old;
+      DROP INDEX IF EXISTS idx_advent_user;
+      CREATE INDEX idx_advent_user ON advent_claims(user_id, day);
+    `);
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      /* already rolled back */
+    }
+    throw err;
+  }
 }
 
 /* One-time move from the old shared licenses table. The copy is transactional:
@@ -365,6 +414,7 @@ try {
   console.error('Game migration failed:', err.message);
 }
 
+ensureAdventStorage();
 ensureLicenseStorage();
 
 // ── Settings ─────────────────────────────────────────────────────────────────

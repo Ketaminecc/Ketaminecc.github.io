@@ -83,11 +83,8 @@
   function nextOpenDoor() {
     if (!state.advent) return null;
     const days = state.advent.days || [];
-    return (
-      days.find((entry) => entry.day === state.advent.currentDay && entry.state === 'open') ||
-      days.find((entry) => entry.state === 'open') ||
-      null
-    );
+    // Claim the oldest unopened door first so catch-up runs in calendar order.
+    return days.find((entry) => entry.state === 'open') || null;
   }
 
   function doorHtml(entry) {
@@ -169,23 +166,32 @@
         : `${money(balance.balanceCents)} posted`;
 
     const openDoor = nextOpenDoor();
-    claimToday.disabled = claiming || !info.canClaimToday || !openDoor;
+    const openCount =
+      typeof info.openCount === 'number'
+        ? info.openCount
+        : (info.days || []).filter((entry) => entry.state === 'open').length;
+    const canClaim = info.active && openCount > 0;
+    const allClaimed = (info.claimedCount || 0) >= info.lastDay;
+    claimToday.disabled = claiming || !canClaim || !openDoor;
     claimToday.textContent = claiming
       ? 'Opening…'
-      : info.canClaimToday && openDoor
+      : canClaim && openDoor
         ? `Open day ${openDoor.day}`
         : info.active
-          ? 'Come back tomorrow'
+          ? allClaimed
+            ? 'All 25 opened'
+            : 'All caught up'
           : info.ended
             ? 'Calendar closed'
             : 'Opens Dec 1';
 
     if (info.active) {
-      adventStatus.textContent = info.canClaimToday
-        ? 'A door is ready today.'
-        : info.claimedToday
-          ? `Next door ${when(info.nextClaimAt)}.`
-          : 'Doors are open.';
+      adventStatus.textContent =
+        openCount > 0
+          ? `${openCount} door${openCount === 1 ? '' : 's'} ready to claim.`
+          : allClaimed
+            ? 'All 25 doors claimed. Merry Christmas!'
+            : `All caught up. Next door ${when(info.nextClaimAt)}.`;
     } else {
       adventStatus.textContent = info.ended ? 'The calendar is closed.' : 'The calendar opens Dec 1.';
     }
@@ -193,16 +199,24 @@
 
     progressEl.textContent = `${info.claimedCount} / ${info.lastDay} opened`;
 
-    const openCount = (info.days || []).filter((entry) => entry.state === 'open').length;
-    hintEl.textContent =
-      info.active && openCount > 1
-        ? `${openCount} doors are open — claim one per UTC day.`
-        : 'One door per UTC day. Unopened doors never expire.';
+    hintEl.textContent = info.active
+      ? openCount > 0
+        ? `${openCount} door${openCount === 1 ? '' : 's'} open — claim every missed day, no daily limit.`
+        : allClaimed
+          ? 'All 25 doors claimed. Merry Christmas!'
+          : 'All open doors claimed. The next door unlocks at midnight UTC.'
+      : info.ended
+        ? 'The calendar has closed for this year.'
+        : 'Doors open Dec 1.';
 
     nextEl.textContent = info.active
-      ? info.claimedToday
-        ? `Next door ${when(info.nextClaimAt)}`
-        : 'One door ready now'
+      ? openCount > 0
+        ? `${openCount} ready now`
+        : allClaimed
+          ? 'All doors opened'
+          : info.nextClaimAt
+            ? `Next door ${when(info.nextClaimAt)}`
+            : 'All doors opened'
       : info.ended
         ? 'Closed'
         : 'Opens Dec 1';

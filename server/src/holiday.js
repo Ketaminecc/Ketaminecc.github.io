@@ -496,14 +496,16 @@ function nextUtcMidnight(now = Date.now()) {
 }
 
 function adventInfo(now = Date.now()) {
+  const active = adventActive(now);
+  const currentDay = adventCurrentDay(now);
   return {
-    active: adventActive(now),
+    active,
     startsAt: ADVENT_START,
     endsAt: ADVENT_END,
     lastDay: ADVENT_LAST_DAY,
-    currentDay: adventCurrentDay(now),
+    currentDay,
     today: utcDateKey(now),
-    nextClaimAt: nextUtcMidnight(now),
+    nextClaimAt: active && currentDay < ADVENT_LAST_DAY ? nextUtcMidnight(now) : null,
     prizeTypes: [
       { type: 'cash', label: 'Cash', hint: '$1–$10 sent after you submit payout details' },
       { type: 'balance', label: 'Store balance', hint: '$1–$10 added instantly at checkout' },
@@ -690,7 +692,6 @@ function adventStatus(userId, now = Date.now()) {
     .all(String(userId));
   const byDay = new Map(claims.map((row) => [Number(row.day), row]));
   const today = utcDateKey(now);
-  const claimedToday = claims.some((row) => row.claim_date === today);
   const currentDay = adventCurrentDay(now);
   const active = adventActive(now);
   const ended = now >= ADVENT_END;
@@ -710,6 +711,8 @@ function adventStatus(userId, now = Date.now()) {
   }
 
   const balance = getBalance(userId);
+  const openCount = days.filter((entry) => entry.state === 'open').length;
+  const canClaim = active && openCount > 0;
   return {
     active,
     ended,
@@ -718,10 +721,13 @@ function adventStatus(userId, now = Date.now()) {
     currentDay,
     today,
     lastDay: ADVENT_LAST_DAY,
-    canClaimToday: active && !claimedToday,
-    claimedToday,
+    // Every unclaimed door up to today stays open, so a player who joined late
+    // can claim the whole backlog in one session. There is no daily limit.
+    canClaimToday: canClaim,
+    claimedToday: claims.some((row) => row.claim_date === today),
+    openCount,
     claimedCount: claims.length,
-    nextClaimAt: claimedToday ? nextUtcMidnight(now) : null,
+    nextClaimAt: !canClaim && active && currentDay < ADVENT_LAST_DAY ? nextUtcMidnight(now) : null,
     balance,
     days,
   };
@@ -823,12 +829,6 @@ function claimAdvent(userId, day, { now = Date.now(), ip = null } = {}) {
   if (user.blacklisted) throw makeError('This account is suspended.', 403);
 
   const today = utcDateKey(now);
-  const alreadyToday = db
-    .prepare('SELECT 1 AS hit FROM advent_claims WHERE user_id = ? AND claim_date = ?')
-    .get(String(userId), today);
-  if (alreadyToday) {
-    throw makeError('You already opened a door today. Come back tomorrow.', 409, 'ALREADY_TODAY');
-  }
   const alreadyDay = db
     .prepare('SELECT 1 AS hit FROM advent_claims WHERE user_id = ? AND day = ?')
     .get(String(userId), day);
@@ -842,10 +842,6 @@ function claimAdvent(userId, day, { now = Date.now(), ip = null } = {}) {
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    const racedToday = db
-      .prepare('SELECT 1 AS hit FROM advent_claims WHERE user_id = ? AND claim_date = ?')
-      .get(String(userId), today);
-    if (racedToday) throw makeError('You already opened a door today. Come back tomorrow.', 409, 'ALREADY_TODAY');
     const racedDay = db
       .prepare('SELECT 1 AS hit FROM advent_claims WHERE user_id = ? AND day = ?')
       .get(String(userId), day);
