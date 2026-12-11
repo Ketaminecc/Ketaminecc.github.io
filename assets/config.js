@@ -13,7 +13,7 @@
 (function () {
   if (window.KET_API_BASE !== undefined) return;
 
-  const TUNNEL_API = 'https://stat-another-chen-expressed.trycloudflare.com';
+  const TUNNEL_API = 'https://adding-hair-inches-nations.trycloudflare.com';
   const CACHE_KEY = 'ket.api-base';
   const PROBE_TIMEOUT = 4000;
   const DISCOVER_TIMEOUT = 4000;
