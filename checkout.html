@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/assets/logo-icon.png">
   <link rel="preload" href="/assets/fonts/Minecraftia.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/styles.css?v=28">
-  <link rel="stylesheet" href="/assets/offsets-theme.css?v=1">
+  <link rel="stylesheet" href="/assets/offsets-theme.css?v=5">
 </head>
 <body class="page-app app-page">
   <canvas id="snow" aria-hidden="true"></canvas>
@@ -98,6 +98,23 @@
               <span class="sub" id="payment-mode">Stripe</span>
             </div>
 
+            <div class="checkout-perks" id="checkout-perks">
+              <div>
+                <label class="field-label" for="coupon-input">Holiday coupon</label>
+                <div class="coupon-row">
+                  <input class="input" id="coupon-input" type="text" placeholder="XMAS-XXXX-XXXX"
+                    autocomplete="off" spellcheck="false" maxlength="32">
+                  <button class="btn btn-ghost btn-small" type="button" id="coupon-apply">Apply</button>
+                </div>
+                <p class="form-note coupon-note" id="coupon-note" hidden></p>
+              </div>
+              <label class="checkout-check" for="use-balance">
+                <input type="checkbox" id="use-balance">
+                <span>Use my store balance</span>
+                <b id="balance-amount">$0.00</b>
+              </label>
+            </div>
+
             <div class="pay-methods" id="manual-methods" hidden></div>
 
             <div class="summary-line" id="card-data-line"><span>Card data</span><span style="color:var(--text-soft)">Handled by Stripe</span></div>
@@ -123,11 +140,26 @@
                 <h3 id="summary-name">Loading…</h3>
                 <p id="summary-tagline">—</p>
               </div>
-              <b id="summary-price" class="mono" style="font-size:1rem">—</b>
+              <div class="summary-price-wrap">
+                <b id="summary-price" class="mono" style="font-size:1rem">—</b>
+                <s class="summary-compare" id="summary-compare" hidden>—</s>
+              </div>
             </div>
             <div class="summary-line">
               <span>Game</span>
               <span id="summary-game" style="color:var(--text-soft)">Not selected</span>
+            </div>
+            <div class="summary-line" id="sale-line" hidden>
+              <span>Holiday sale <span class="sale-chip" id="sale-chip" hidden>20% off</span></span>
+              <span class="discount" id="summary-sale">—</span>
+            </div>
+            <div class="summary-line" id="coupon-line" hidden>
+              <span id="coupon-line-label">Coupon</span>
+              <span class="discount" id="summary-coupon">—</span>
+            </div>
+            <div class="summary-line" id="balance-line" hidden>
+              <span>Store balance</span>
+              <span class="discount" id="summary-balance">—</span>
             </div>
             <div class="summary-total">
               <span>Total</span>
@@ -143,7 +175,7 @@
   </main>
 
   <script src="/assets/config.js?v=27"></script>
-  <script src="/assets/app.js?v=27"></script>
-  <script src="/assets/checkout.js?v=28"></script>
+  <script src="/assets/app.js?v=29"></script>
+  <script src="/assets/checkout.js?v=29"></script>
 </body>
 </html>

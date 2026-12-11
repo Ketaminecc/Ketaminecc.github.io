@@ -104,12 +104,9 @@ svg {
   display: block;
 }
 
-/* The offsets index has no ambient snowfall or backdrop grid. */
-#snow,
-.brand .santa-hat {
-  display: none !important;
-}
-
+/* The offsets index has no ambient snowfall or backdrop grid. The store
+   pages keep both for the holiday theme; if an offsets page reuses this
+   stylesheet it simply has no #snow canvas or .santa-hat element to show. */
 .page-home::before,
 .page-app::before {
   display: none;
@@ -1963,5 +1960,711 @@ html[data-mascots="off"] .mascot-chat {
   .product-card:hover,
   .offsets-banner {
     transform: none;
+  }
+}
+
+/* ==========================================================================
+   Christmas 2026 — lights, sale labels, advent calendar
+   ========================================================================== */
+
+.brand .santa-hat {
+  width: 30px;
+  left: -13px;
+  top: -19px;
+  image-rendering: pixelated;
+}
+
+/* ── Lights around the page ─────────────────────────────────────────────── */
+
+.xmas-lights {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}
+
+.xmas-string {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+}
+
+.xmas-string-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 17px;
+  padding-inline: 1.2vw;
+}
+
+.xmas-string-top::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 1px;
+  height: 9px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.13);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+
+.xmas-string-side {
+  top: 15vh;
+  bottom: 12vh;
+  width: 18px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.xmas-string-side::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.xmas-string-side.xmas-left {
+  left: 2px;
+}
+
+.xmas-string-side.xmas-right {
+  right: 2px;
+}
+
+.xmas-bulb {
+  --bulb: #ff4d5e;
+  --glow: rgba(255, 77, 94, 0.55);
+  position: relative;
+  display: block;
+  width: 9px;
+  height: 14px;
+  border-radius: 50% 50% 45% 45%;
+  background: radial-gradient(circle at 38% 28%, #fff7d6 0 12%, var(--bulb) 38%, #4a0f16 100%);
+  box-shadow: 0 0 7px 2px var(--glow), 0 0 18px 4px var(--glow);
+  animation: xmas-twinkle 2.9s ease-in-out infinite;
+}
+
+.xmas-bulb::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 1px;
+  background: #777;
+}
+
+.xmas-string-top .xmas-bulb:nth-child(6n + 1),
+.xmas-string-side .xmas-bulb:nth-child(6n + 1) {
+  --bulb: #ff4d5e;
+  --glow: rgba(255, 77, 94, 0.5);
+  animation-delay: -0.2s;
+}
+
+.xmas-string-top .xmas-bulb:nth-child(6n + 2),
+.xmas-string-side .xmas-bulb:nth-child(6n + 2) {
+  --bulb: #46d39a;
+  --glow: rgba(70, 211, 154, 0.48);
+  animation-delay: -0.7s;
+}
+
+.xmas-string-top .xmas-bulb:nth-child(6n + 3),
+.xmas-string-side .xmas-bulb:nth-child(6n + 3) {
+  --bulb: #f0b429;
+  --glow: rgba(240, 180, 41, 0.5);
+  animation-delay: -1.2s;
+}
+
+.xmas-string-top .xmas-bulb:nth-child(6n + 4),
+.xmas-string-side .xmas-bulb:nth-child(6n + 4) {
+  --bulb: #63b3ff;
+  --glow: rgba(99, 179, 255, 0.48);
+  animation-delay: -1.7s;
+}
+
+.xmas-string-top .xmas-bulb:nth-child(6n + 5),
+.xmas-string-side .xmas-bulb:nth-child(6n + 5) {
+  --bulb: #ff9f43;
+  --glow: rgba(255, 159, 67, 0.5);
+  animation-delay: -2.2s;
+}
+
+.xmas-string-top .xmas-bulb:nth-child(6n + 6),
+.xmas-string-side .xmas-bulb:nth-child(6n + 6) {
+  --bulb: #d98cff;
+  --glow: rgba(217, 140, 255, 0.46);
+  animation-delay: -2.6s;
+}
+
+@keyframes xmas-twinkle {
+  0%,
+  100% {
+    opacity: 0.7;
+    filter: brightness(0.85);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.25);
+  }
+}
+
+/* ── Sale banner / labels ───────────────────────────────────────────────── */
+
+.holiday-promo {
+  position: relative;
+  z-index: 5;
+  border-bottom: 1px solid rgba(240, 180, 41, 0.24);
+  background:
+    radial-gradient(60% 160% at 20% 0%, rgba(70, 211, 154, 0.12), transparent 70%),
+    radial-gradient(60% 160% at 80% 0%, rgba(255, 77, 94, 0.14), transparent 70%),
+    #0b0d0c;
+}
+
+.holiday-promo-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  min-height: 38px;
+  padding-block: 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.holiday-promo-tag {
+  padding: 0.12rem 0.36rem;
+  border-radius: 2px;
+  background: #f0b429;
+  color: #0a0a0a;
+  font-weight: 700;
+}
+
+.holiday-promo b {
+  color: #fff;
+}
+
+.holiday-promo-ends {
+  color: var(--muted);
+}
+
+.holiday-promo-link {
+  color: #7ee2a8;
+  border-bottom: 1px solid rgba(126, 226, 168, 0.35);
+}
+
+.holiday-promo-link:hover {
+  color: #b2f5cc;
+}
+
+.pill.sale,
+.sale-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.48rem;
+  border: 1px solid rgba(240, 180, 41, 0.4);
+  border-radius: 3px;
+  background: rgba(240, 180, 41, 0.1);
+  color: #f7cc63;
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.license-card .license-sale-ribbon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  padding: 0.22rem 0.5rem;
+  border-bottom-left-radius: 7px;
+  background: linear-gradient(135deg, #f0b429, #ff8b3d);
+  color: #150c02;
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.license-compare {
+  margin-left: 0.2rem;
+  color: var(--dim);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  text-decoration: line-through;
+}
+
+.license-off {
+  align-self: center;
+  margin-left: 0.15rem;
+  padding: 0.12rem 0.3rem;
+  border: 1px solid rgba(240, 180, 41, 0.35);
+  border-radius: 2px;
+  background: rgba(240, 180, 41, 0.08);
+  color: #f7cc63;
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+}
+
+.library-price.on-sale b,
+.game-meta .on-sale b {
+  color: #f7cc63;
+}
+
+.library-price .library-compare {
+  margin-left: 0.25rem;
+  color: var(--dim);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  text-decoration: line-through;
+}
+
+/* ── Checkout discounts ─────────────────────────────────────────────────── */
+
+.checkout-perks {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0.4rem 0 1rem;
+  padding: 0.8rem;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.012);
+}
+
+.checkout-perks .field-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.coupon-row {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.coupon-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.coupon-row .btn {
+  flex: 0 0 auto;
+}
+
+.checkout-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-soft);
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+
+.checkout-check input {
+  accent-color: var(--red);
+}
+
+.checkout-check b {
+  margin-left: auto;
+  color: var(--ok);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+}
+
+.coupon-note {
+  margin: 0;
+  color: var(--ok);
+  font-size: 0.62rem;
+}
+
+.coupon-note.is-error {
+  color: #ff8b94;
+}
+
+.summary-price-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.12rem;
+}
+
+.summary-compare {
+  color: var(--dim);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  text-decoration: line-through;
+}
+
+.summary-line .discount {
+  color: var(--ok);
+  font-family: var(--font-mono);
+}
+
+.summary-line .holiday-total {
+  color: #f7cc63;
+  font-family: var(--font-mono);
+}
+
+.banner.sale {
+  border: 1px solid rgba(240, 180, 41, 0.28);
+  background: rgba(240, 180, 41, 0.08);
+  color: #f7cc63;
+}
+
+/* ── Advent calendar ────────────────────────────────────────────────────── */
+
+.page-advent .app-wrap {
+  max-width: 1080px;
+}
+
+.holiday-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(220px, 0.55fr);
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.holiday-hero-copy,
+.holiday-wallet {
+  position: relative;
+  overflow: hidden;
+  padding: 1.25rem;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(20, 18, 14, 0.97), rgba(9, 11, 10, 0.99));
+}
+
+.holiday-hero-copy::after {
+  content: "";
+  position: absolute;
+  inset: -45% -20% auto auto;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 77, 94, 0.18), transparent 68%);
+  pointer-events: none;
+}
+
+.holiday-hero-copy h2 {
+  margin: 0.55rem 0 0.45rem;
+  font-size: 1.45rem;
+}
+
+.holiday-hero-copy p {
+  max-width: 52ch;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.holiday-wallet {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+}
+
+.holiday-wallet span {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.holiday-wallet b {
+  color: var(--ok);
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.holiday-wallet small {
+  color: var(--dim);
+  font-size: 0.62rem;
+}
+
+.advent-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.8rem;
+}
+
+.advent-toolbar .pill {
+  margin-left: auto;
+}
+
+.advent-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 1.35rem;
+}
+
+.advent-door {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.35rem;
+  min-height: 122px;
+  padding: 0.75rem;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: linear-gradient(165deg, rgba(18, 18, 18, 0.98), rgba(10, 10, 10, 0.99));
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.advent-door:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: rgba(240, 180, 41, 0.48);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+
+.advent-door:disabled {
+  cursor: default;
+}
+
+.advent-door.is-open {
+  border-color: rgba(240, 180, 41, 0.38);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(240, 180, 41, 0.12), transparent 70%),
+    linear-gradient(165deg, rgba(24, 20, 12, 0.98), rgba(10, 10, 10, 0.99));
+}
+
+.advent-door.is-claimed {
+  border-color: rgba(70, 211, 154, 0.28);
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(70, 211, 154, 0.08), transparent 70%),
+    linear-gradient(165deg, rgba(14, 22, 18, 0.98), rgba(10, 10, 10, 0.99));
+}
+
+.advent-door.is-locked,
+.advent-door.is-missed {
+  opacity: 0.42;
+}
+
+.advent-door.is-missed {
+  border-style: dashed;
+}
+
+.advent-door-day {
+  font-family: var(--font-mono);
+  font-size: 0.52rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.advent-door-icon {
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.advent-door.is-open .advent-door-icon {
+  animation: advent-bob 2.4s ease-in-out infinite;
+}
+
+.advent-door-prize {
+  color: var(--text-soft);
+  font-size: 0.6rem;
+  line-height: 1.45;
+}
+
+.advent-door.is-claimed .advent-door-prize {
+  color: #9be8c0;
+}
+
+@keyframes advent-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(2deg);
+  }
+}
+
+.advent-result {
+  margin-bottom: 1.25rem;
+}
+
+.prize-reveal {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.prize-icon {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border: 1px solid rgba(240, 180, 41, 0.32);
+  border-radius: 10px;
+  background: rgba(240, 180, 41, 0.08);
+  font-size: 2rem;
+}
+
+.prize-reveal h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.prize-reveal p {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.prize-code {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.32rem 0.5rem;
+  border: 1px dashed rgba(70, 211, 154, 0.45);
+  border-radius: 4px;
+  background: rgba(70, 211, 154, 0.06);
+  color: #9be8c0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  user-select: all;
+}
+
+.prize-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.8rem;
+}
+
+.cash-form {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 520px;
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+
+.cash-form .field-row {
+  align-items: end;
+}
+
+.advent-claims {
+  margin-top: 0.25rem;
+}
+
+.advent-claim-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.68rem;
+}
+
+.advent-claim-row:last-child {
+  border-bottom: 0;
+}
+
+.advent-claim-row b {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.advent-empty {
+  padding: 1.5rem 0;
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.7rem;
+}
+
+@media (max-width: 920px) {
+  .xmas-string-side {
+    display: none;
+  }
+
+  .holiday-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .advent-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .advent-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .advent-door {
+    min-height: 108px;
+    padding: 0.6rem;
+  }
+
+  .prize-reveal {
+    grid-template-columns: 1fr;
+  }
+
+  .prize-icon {
+    width: 54px;
+    height: 54px;
+    font-size: 1.6rem;
+  }
+
+  .holiday-promo-inner {
+    font-size: 0.52rem;
+    gap: 0.45rem;
+  }
+}
+
+@media (max-width: 460px) {
+  .brand .santa-hat {
+    width: 25px;
+    top: -15px;
+    left: -10px;
+  }
+
+  .advent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .advent-door {
+    min-height: 100px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb,
+  .advent-door.is-open .advent-door-icon {
+    animation: none;
   }
 }

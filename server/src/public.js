@@ -32,6 +32,7 @@ const { createCheckoutSession, retrieveCheckoutSession, stripeConfigured } = req
 const { manualConfig, publicManualConfig, publicPaymentMode } = require('./payments');
 const { cryptoRates, cryptoAmounts } = require('./rates');
 const { sendPaymentClaim } = require('./discord');
+const holiday = require('./holiday');
 
 const router = express.Router();
 
@@ -55,18 +56,24 @@ function claimEmailLicenses(user) {
 }
 
 function publicProduct(p, stock = 0) {
+  const product = holiday.decorateProduct(p);
   return {
-    id: p.id,
-    game: p.game || 'cs2',
-    slug: p.slug,
-    name: p.name,
-    tagline: p.tagline,
-    priceCents: p.priceCents,
-    currency: p.currency,
-    durationDays: p.durationDays,
-    features: p.features,
-    badge: p.badge,
-    note: p.note,
+    id: product.id,
+    game: product.game || 'cs2',
+    slug: product.slug,
+    name: product.name,
+    tagline: product.tagline,
+    priceCents: product.priceCents,
+    compareAtPriceCents: product.compareAtPriceCents,
+    saleActive: product.saleActive,
+    salePercent: product.salePercent,
+    saleEndsAt: product.saleEndsAt,
+    saleLabel: product.saleLabel,
+    currency: product.currency,
+    durationDays: product.durationDays,
+    features: product.features,
+    badge: product.badge,
+    note: product.note,
     stock: Number(stock) || 0,
   };
 }
@@ -81,6 +88,11 @@ router.get('/site', (_req, res) => {
     payments: publicPaymentMode(),
     stripeConfigured: stripeConfigured(),
     manual: publicManualConfig(),
+    sale: holiday.saleInfo(),
+    holiday: {
+      adventUrl: '/advent.html',
+      advent: holiday.adventInfo(),
+    },
   });
 });
 
@@ -209,6 +221,103 @@ router.post('/auth/password', requireUser, async (req, res) => {
 
 // ── Checkout & orders ────────────────────────────────────────────────────────
 
+function holidayError(res, err) {
+  const status = Number(err?.status) || 400;
+  return res.status(status).json({
+    error: err?.message || 'Could not complete that request.',
+    code: err?.code || null,
+  });
+}
+
+router.get('/balance', requireUser, (req, res) => {
+  res.json({
+    balance: holiday.getBalance(req.user.id),
+    ledger: holiday.listLedger(req.user.id, 50),
+  });
+});
+
+router.get('/coupons', requireUser, (req, res) => {
+  res.json({ coupons: holiday.listUserCoupons(req.user.id) });
+});
+
+/* Checkout uses this to preview the exact server price before the buyer hits
+   pay. The same quote is recomputed inside POST /checkout. */
+router.post(
+  '/coupons/preview',
+  requireUser,
+  rateLimit({ windowMs: 60_000, max: 60, key: 'coupon-preview' }),
+  (req, res) => {
+    const product = getProduct(req.body?.productId || req.body?.slug || '');
+    if (!product || !product.active) return res.status(404).json({ error: 'Product not available.' });
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    try {
+      const quote = holiday.quoteOrder(user, product, {
+        couponCode: req.body?.couponCode,
+        useBalance: req.body?.useBalance,
+      });
+      return res.json({ quote });
+    } catch (err) {
+      return holidayError(res, err);
+    }
+  }
+);
+
+router.get('/holiday', optionalUser, (req, res) => {
+  const sale = holiday.saleInfo();
+  const base = holiday.adventInfo();
+  if (!req.user) {
+    return res.json({ sale, advent: base, user: null });
+  }
+  return res.json({
+    sale,
+    advent: { ...base, ...holiday.adventStatus(req.user.id) },
+    user: { balance: holiday.getBalance(req.user.id) },
+  });
+});
+
+router.get('/holiday/advent', requireUser, (req, res) => {
+  res.json({
+    sale: holiday.saleInfo(),
+    advent: holiday.adventStatus(req.user.id),
+  });
+});
+
+router.post(
+  '/holiday/advent/claim',
+  requireUser,
+  rateLimit({ windowMs: 60 * 60_000, max: 30, key: 'advent-claim' }),
+  (req, res) => {
+    const day = Number(req.body?.day);
+    try {
+      const result = holiday.claimAdvent(req.user.id, day, { ip: req.ip });
+      return res.json({ ok: true, ...result });
+    } catch (err) {
+      return holidayError(res, err);
+    }
+  }
+);
+
+router.get('/holiday/cash', requireUser, (req, res) => {
+  res.json({ prizes: holiday.listUserCashPrizes(req.user.id) });
+});
+
+router.post(
+  '/holiday/cash/:id',
+  requireUser,
+  rateLimit({ windowMs: 60 * 60_000, max: 20, key: 'advent-cash' }),
+  (req, res) => {
+    try {
+      const prize = holiday.submitCashPayout(req.user.id, req.params.id, {
+        method: req.body?.method,
+        handle: req.body?.handle,
+      });
+      return res.json({ ok: true, prize });
+    } catch (err) {
+      return holidayError(res, err);
+    }
+  }
+);
+
 router.post('/checkout', requireUser, rateLimit({ windowMs: 10 * 60_000, max: 15, key: 'checkout' }), async (req, res) => {
   const product = getProduct(req.body?.productId || req.body?.slug || '');
   if (!product || !product.active) return res.status(404).json({ error: 'Product not available.' });
@@ -231,25 +340,70 @@ router.post('/checkout', requireUser, rateLimit({ windowMs: 10 * 60_000, max: 15
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   const mode = publicPaymentMode();
 
+  let method = null;
   if (mode === 'manual') {
     const manual = manualConfig();
-    const method = String(req.body?.method || '').trim().toLowerCase() || manual.methods[0];
+    method = String(req.body?.method || '').trim().toLowerCase() || manual.methods[0];
     if (!manual.methods.includes(method)) {
       return res.status(400).json({ error: 'Choose a valid payment method.' });
     }
-    const order = createOrder(user, product, {
-      status: 'awaiting_payment',
-      paymentMethod: method,
-      game: productGame,
-    });
-    return res.json({ mode: 'manual', order: serializeOrderForUser(order) });
   }
 
-  const order = createOrder(user, product, { game: productGame });
+  let quote;
+  try {
+    quote = holiday.quoteOrder(user, product, {
+      couponCode: req.body?.couponCode,
+      useBalance: req.body?.useBalance,
+    });
+  } catch (err) {
+    return holidayError(res, err);
+  }
+
+  let order;
+  try {
+    order = createOrder(user, product, {
+      status: mode === 'manual' ? 'awaiting_payment' : 'pending',
+      paymentMethod: method,
+      game: productGame,
+      amountCents: quote.totalCents,
+      subtotalCents: quote.subtotalCents,
+      saleDiscountCents: quote.saleDiscountCents,
+      couponCode: quote.couponCode,
+      couponDiscountCents: quote.couponDiscountCents,
+      balanceAppliedCents: quote.balanceAppliedCents,
+      meta: {
+        holidayPricing: true,
+        saleActive: quote.saleActive,
+        salePercent: quote.salePercent,
+        priceAfterSaleCents: quote.priceAfterSaleCents,
+      },
+    });
+  } catch (err) {
+    return holidayError(res, err);
+  }
 
   if (mode === 'disabled') {
     db.prepare("UPDATE orders SET status = 'failed' WHERE id = ?").run(order.id);
+    holiday.releaseBalanceForOrder(order.id, 'payments-disabled');
     return res.status(503).json({ error: 'Payments are not configured yet. Contact support.' });
+  }
+
+  /* If the sale, a coupon, and store balance cover the whole order, there is
+     nothing for Stripe or a manual payment to collect. Issue the key now. */
+  if (quote.totalCents === 0) {
+    const result = await fulfillOrder(order, {
+      ip: req.ip,
+      source: quote.balanceAppliedCents > 0 ? 'store-balance' : 'coupon',
+    });
+    return res.json({
+      mode: quote.balanceAppliedCents > 0 ? 'balance' : 'credit',
+      url: `/checkout-success.html?order=${encodeURIComponent(order.number)}`,
+      order: serializeOrderForUser(result.order),
+    });
+  }
+
+  if (mode === 'manual') {
+    return res.json({ mode: 'manual', order: serializeOrderForUser(order), quote });
   }
 
   if (mode === 'demo') {
@@ -267,6 +421,7 @@ router.post('/checkout', requireUser, rateLimit({ windowMs: 10 * 60_000, max: 15
     return res.json({ mode: 'stripe', url: session.url });
   } catch (err) {
     db.prepare("UPDATE orders SET status = 'failed' WHERE id = ?").run(order.id);
+    holiday.releaseBalanceForOrder(order.id, 'stripe-failed');
     console.error('[stripe] checkout failed:', err.message);
     return res.status(502).json({ error: 'Could not start checkout. Please try again.' });
   }
@@ -430,6 +585,7 @@ router.post(
           order = getOrderByNumber(order.number);
         } else if (session.status === 'expired') {
           db.prepare("UPDATE orders SET status = 'expired' WHERE id = ? AND status = 'pending'").run(order.id);
+          holiday.releaseBalanceForOrder(order.id, 'expired');
           order = getOrderByNumber(order.number);
         }
       } catch (err) {

@@ -68,7 +68,7 @@ async function createCheckoutSession({ order, product, user }) {
     mode: 'payment',
     customer_email: user.email,
     client_reference_id: user.id,
-    allow_promotion_codes: true,
+    allow_promotion_codes: false,
     billing_address_collection: 'auto',
     metadata: {
       orderId: order.id,
@@ -93,8 +93,8 @@ async function createCheckoutSession({ order, product, user }) {
       {
         quantity: 1,
         price_data: {
-          currency: product.currency || 'usd',
-          unit_amount: product.priceCents,
+          currency: order.currency || product.currency || 'usd',
+          unit_amount: Number.isFinite(order.amount_cents) ? order.amount_cents : product.priceCents,
           product_data: {
             name: product.name,
             description: (product.tagline || '').slice(0, 300) || undefined,

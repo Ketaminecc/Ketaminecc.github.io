@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090909">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.ketaminecc.website https://api.ketaminecc.site https://*.lhr.life https://*.tunnelmole.net https://*.trycloudflare.com; base-uri 'self'; form-action 'self' https://checkout.stripe.com">
+  <title>Advent Calendar — Ketamine.cc</title>
+  <meta name="description" content="Open a door every day until Christmas for store balance, coupons, cash, license time, and free keys.">
+  <link rel="icon" href="/assets/logo-icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/logo-icon.png">
+  <link rel="preload" href="/assets/fonts/Minecraftia.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="/assets/styles.css?v=27">
+  <link rel="stylesheet" href="/assets/offsets-theme.css?v=5">
+</head>
+<body class="page-app app-page page-advent">
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <header class="app-topbar">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">
+          <img class="brand-logo" src="/assets/logo.png" alt="" width="36" height="34">
+          <img class="santa-hat" src="/assets/santa-hat.png" alt="" width="26" height="24">
+        </span>
+        <span class="brand-name">Ketamine<span>.cc</span></span>
+      </a>
+      <div class="header-actions">
+        <a class="btn btn-offsets btn-small" href="/Offsets/">Offsets</a>
+        <a class="btn btn-ghost btn-small" href="/game.html">Store</a>
+        <a class="btn btn-subtle btn-small" href="/dashboard.html">Keys</a>
+        <button class="btn btn-subtle btn-small" type="button" data-logout>Sign out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <div class="app-wrap">
+      <div class="holiday-hero">
+        <div class="holiday-hero-copy">
+          <span class="pill sale">Advent calendar 2026</span>
+          <h2>25 doors. One prize a day.</h2>
+          <p>
+            Open a door every day until Christmas. Missed doors stay open, so you can
+            catch up one per day. Prizes include store balance, coupons, cash, extra
+            license time, and free keys — all drawn and delivered on the server.
+          </p>
+          <div class="prize-actions">
+            <button class="btn btn-primary" type="button" id="claim-today" disabled>Loading…</button>
+            <a class="btn btn-ghost" href="/game.html">Shop the 20% sale <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <div class="holiday-wallet">
+          <span>Store balance</span>
+          <b id="wallet-balance">—</b>
+          <small id="wallet-pending">—</small>
+          <small id="advent-status">Loading the calendar…</small>
+        </div>
+      </div>
+
+      <div class="form-error" id="advent-error" role="alert"></div>
+
+      <section class="panel advent-result" id="advent-result" hidden></section>
+
+      <section class="panel" style="margin-bottom:1.25rem">
+        <div class="panel-head">
+          <h2>Advent calendar</h2>
+          <span class="sub" id="advent-progress">—</span>
+        </div>
+        <div class="advent-toolbar">
+          <p class="form-note" id="advent-hint">One door per UTC day. Unopened doors never expire.</p>
+          <span class="pill ice" id="advent-next">—</span>
+        </div>
+        <div class="advent-grid" id="advent-grid" aria-label="Advent doors">
+          <div class="advent-empty">Loading doors…</div>
+        </div>
+      </section>
+
+      <section class="panel advent-claims" id="claims-panel" hidden>
+        <div class="panel-head">
+          <h2>Your prizes</h2>
+          <span class="sub">This season</span>
+        </div>
+        <div id="claims-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/assets/config.js?v=27"></script>
+  <script src="/assets/app.js?v=29"></script>
+  <script src="/assets/advent.js?v=1"></script>
+</body>
+</html>

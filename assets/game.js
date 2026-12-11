@@ -19,12 +19,19 @@
   function planCard(product, index) {
     const featured = index === 1;
     const badge = product.badge || 'License';
+    const compare = Number(product.compareAtPriceCents);
+    const onSale =
+      Boolean(product.saleActive) &&
+      Number.isFinite(compare) &&
+      compare > Number(product.priceCents);
+    const salePercent = Number(product.salePercent) || 20;
     const features = (product.features || [])
       .map((feature) => `<li>${window.KET.escape(feature)}</li>`)
       .join('');
 
     return `
       <article class="license-card ${featured ? 'featured' : ''}">
+        ${onSale ? `<span class="license-sale-ribbon">Holiday ${salePercent}% off</span>` : ''}
         <div class="license-top">
           <span class="license-badge">${window.KET.escape(badge)}</span>
           <span class="license-duration">${window.KET.escape(window.KET.durationLabel(product.durationDays))}</span>
@@ -34,6 +41,7 @@
         <div class="license-price">
           <span class="amount">${window.KET.money(product.priceCents, product.currency)}</span>
           <span class="currency">USD</span>
+          ${onSale ? `<span class="license-compare">${window.KET.money(compare, product.currency)}</span><span class="license-off">-${salePercent}%</span>` : ''}
         </div>
         ${stockLine(product)}
         <ul class="license-features">${features}</ul>

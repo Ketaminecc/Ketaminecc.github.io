@@ -23,6 +23,7 @@ db.exec(`
     display_name TEXT,
     role TEXT NOT NULL DEFAULT 'customer',
     blacklisted INTEGER NOT NULL DEFAULT 0,
+    store_balance_cents INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL,
     last_login_at INTEGER
   );
@@ -123,11 +124,82 @@ db.exec(`
     value TEXT
   );
 
+  /* Holiday economy. Balance movements are a ledger first: a checkout only
+     reserves a pending debit, and the debit is posted when the order is paid.
+     That way an abandoned checkout can never spend the same balance twice. */
+  CREATE TABLE IF NOT EXISTS balance_ledger (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    order_id TEXT,
+    delta_cents INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'posted',
+    reason TEXT,
+    meta TEXT,
+    created_at INTEGER NOT NULL,
+    posted_at INTEGER
+  );
+
+  CREATE TABLE IF NOT EXISTS coupons (
+    id TEXT PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    user_id TEXT,
+    kind TEXT NOT NULL,
+    value INTEGER NOT NULL,
+    min_subtotal_cents INTEGER NOT NULL DEFAULT 0,
+    max_uses INTEGER NOT NULL DEFAULT 1,
+    uses INTEGER NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    expires_at INTEGER,
+    created_at INTEGER NOT NULL,
+    used_at INTEGER,
+    used_order_id TEXT,
+    note TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS advent_claims (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    day INTEGER NOT NULL,
+    claim_date TEXT NOT NULL,
+    prize_type TEXT NOT NULL,
+    prize_value INTEGER,
+    prize_label TEXT NOT NULL,
+    detail TEXT,
+    status TEXT NOT NULL DEFAULT 'fulfilled',
+    coupon_code TEXT,
+    license_id TEXT,
+    cash_id TEXT,
+    created_at INTEGER NOT NULL,
+    UNIQUE(user_id, day),
+    UNIQUE(user_id, claim_date)
+  );
+
+  CREATE TABLE IF NOT EXISTS advent_cash_prizes (
+    id TEXT PRIMARY KEY,
+    claim_id TEXT NOT NULL UNIQUE,
+    user_id TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    method TEXT,
+    handle TEXT,
+    requested_at INTEGER,
+    paid_at INTEGER,
+    paid_ref TEXT,
+    created_at INTEGER NOT NULL,
+    meta TEXT
+  );
+
   CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
   CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
   CREATE INDEX IF NOT EXISTS idx_bindings_hwid ON license_bindings(hwid_hash);
   CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
   CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created_at);
+  CREATE INDEX IF NOT EXISTS idx_balance_user ON balance_ledger(user_id, status);
+  CREATE INDEX IF NOT EXISTS idx_balance_order ON balance_ledger(order_id);
+  CREATE INDEX IF NOT EXISTS idx_coupons_user ON coupons(user_id, active);
+  CREATE INDEX IF NOT EXISTS idx_coupons_code ON coupons(code);
+  CREATE INDEX IF NOT EXISTS idx_advent_user ON advent_claims(user_id, claim_date);
+  CREATE INDEX IF NOT EXISTS idx_advent_cash_status ON advent_cash_prizes(status, created_at);
 `);
 
 function objectType(name) {
@@ -264,6 +336,14 @@ for (const sql of [
   // so every read falls back to cs2 for rows that predate it.
   'ALTER TABLE products ADD COLUMN game TEXT',
   'ALTER TABLE orders ADD COLUMN game TEXT',
+  // Holiday pricing snapshot. Existing rows keep NULL and are read as the
+  // plain product price, so reports stay correct for old orders.
+  'ALTER TABLE orders ADD COLUMN subtotal_cents INTEGER',
+  'ALTER TABLE orders ADD COLUMN sale_discount_cents INTEGER',
+  'ALTER TABLE orders ADD COLUMN coupon_code TEXT',
+  'ALTER TABLE orders ADD COLUMN coupon_discount_cents INTEGER',
+  'ALTER TABLE orders ADD COLUMN balance_applied_cents INTEGER',
+  'ALTER TABLE users ADD COLUMN store_balance_cents INTEGER NOT NULL DEFAULT 0',
 ]) {
   try {
     db.exec(sql);

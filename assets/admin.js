@@ -17,6 +17,7 @@
     orders: [],
     licenses: [],
     users: [],
+    holiday: null,
     generatedKeys: [],
     resellerBatch: null,
     redeemedKey: '',
@@ -30,6 +31,7 @@
     customers: ['Customers', 'Accounts, spend, and access'],
     blacklist: ['Blacklist', 'Block emails, keys, IPs, and Discord IDs'],
     audit: ['Audit log', 'Administrative actions'],
+    holiday: ['Holiday', 'Advent claims, store balance, coupons, and cash payouts'],
     settings: ['Settings', 'Storefront, integrations, and verification'],
   };
 
@@ -126,6 +128,7 @@
     customers: loadCustomers,
     blacklist: loadBlacklist,
     audit: loadAudit,
+    holiday: loadHoliday,
     settings: loadSettings,
   };
 
@@ -865,6 +868,125 @@
       .join('');
   }
 
+  // ── Holiday ───────────────────────────────────────────────────────────
+
+  const cashPill = (status) =>
+    pill(status, {
+      paid: 'ok',
+      requested: 'warn',
+      pending: 'warn',
+      rejected: 'bad',
+    });
+
+  function renderHolidayCash(prizes) {
+    const status = $('#holiday-cash-status').value || 'all';
+    const rows = status === 'all' ? prizes : prizes.filter((prize) => prize.status === status);
+    const body = $('#holiday-cash-body');
+    if (!rows.length) {
+      body.innerHTML = emptyRow(7, 'No cash prizes match this filter.');
+      return;
+    }
+    body.innerHTML = rows
+      .map((prize) => {
+        const actions = ['pending', 'requested'].includes(prize.status)
+          ? `<button class="btn btn-subtle btn-small" type="button" data-cash-paid="${esc(prize.id)}">Mark paid</button>
+             <button class="btn btn-danger btn-small" type="button" data-cash-reject="${esc(prize.id)}">Reject</button>`
+          : `<span class="dim">${esc(prize.paidRef || '—')}</span>`;
+        const payout =
+          prize.status === 'pending'
+            ? 'Awaiting details'
+            : [prize.method, prize.handle].filter(Boolean).join(' · ') || '—';
+        return `
+        <tr>
+          <td class="num">${prize.doorDay ? `Day ${esc(prize.doorDay)}` : '—'}</td>
+          <td>${esc(prize.userEmail || prize.userId || '—')}</td>
+          <td class="num">${money(prize.amountCents)}</td>
+          <td>${cashPill(prize.status)}</td>
+          <td class="dim" style="max-width:260px;word-break:break-word">${esc(payout)}</td>
+          <td class="dim">${date(prize.requestedAt || prize.createdAt, true)}</td>
+          <td><div style="display:flex;gap:.35rem;flex-wrap:wrap">${actions}</div></td>
+        </tr>`;
+      })
+      .join('');
+  }
+
+  function renderHolidayClaims(claims) {
+    const body = $('#holiday-claims-body');
+    if (!claims.length) {
+      body.innerHTML = emptyRow(5, 'No advent doors have been claimed yet.');
+      return;
+    }
+    body.innerHTML = claims
+      .map(
+        (claim) => `
+        <tr>
+          <td class="num">Day ${esc(claim.day)}</td>
+          <td>${esc(claim.userEmail || '—')}</td>
+          <td>${esc(claim.prizeLabel)}</td>
+          <td>${claim.status === 'pending_cash' ? '<span class="pill warn">Cash pending</span>' : '<span class="pill ok">Delivered</span>'}</td>
+          <td class="dim">${date(claim.createdAt, true)}</td>
+        </tr>`
+      )
+      .join('');
+  }
+
+  async function loadHoliday() {
+    const data = await adminApi('/api/admin/holiday');
+    state.holiday = data;
+    const s = data.stats;
+    const stats = [
+      ['Holiday sale', data.sale.active ? `${data.sale.percent}% off` : 'Off', `ends ${date(data.sale.endsAt)}`],
+      ['Advent claims', s.claims, `${s.claimUsers} customer(s)`],
+      ['Balance outstanding', money(s.balanceOutstandingCents), 'unspent store credit'],
+      ['Cash pending', money(s.cashPendingCents), `${s.cashPendingCount} prize(s)`],
+      ['Cash paid', money(s.cashPaidCents), `${s.cashPaidCount} prize(s)`],
+      ['Coupons', `${s.couponsIssued} / ${s.couponsUsed}`, 'issued / used'],
+    ];
+    $('#holiday-stats').innerHTML = stats
+      .map(
+        ([label, value, note]) =>
+          `<div class="stat"><span>${esc(label)}</span><b>${esc(value)}</b><small>${esc(note)}</small></div>`
+      )
+      .join('');
+    renderHolidayCash(data.cashPrizes || []);
+    renderHolidayClaims(data.recentClaims || []);
+  }
+
+  async function markHolidayCashPaid(id) {
+    const prize = (state.holiday?.cashPrizes || []).find((row) => row.id === id);
+    const amount = prize ? money(prize.amountCents) : 'this cash prize';
+    const reference = window.prompt(
+      `Mark ${amount} as paid?\nOptional payout reference (Cash App note, PayPal transaction ID, or tx hash):`,
+      ''
+    );
+    if (reference === null) return;
+    try {
+      await adminApi(`/api/admin/holiday/cash/${encodeURIComponent(id)}/paid`, {
+        method: 'POST',
+        body: { reference },
+      });
+      window.KET.toast(`Cash prize marked paid${reference ? ` · ${reference}` : ''}.`, 'ok');
+      await loadHoliday();
+    } catch (err) {
+      if (err.status !== 401) window.KET.toast(err.message || 'Could not mark the prize paid.', 'error');
+    }
+  }
+
+  async function rejectHolidayCash(id) {
+    const reason = window.prompt('Reject this cash prize. Reason shown to the customer:', 'Rejected by owner');
+    if (reason === null) return;
+    try {
+      await adminApi(`/api/admin/holiday/cash/${encodeURIComponent(id)}/reject`, {
+        method: 'POST',
+        body: { reason },
+      });
+      window.KET.toast('Cash prize rejected.', 'ok');
+      await loadHoliday();
+    } catch (err) {
+      if (err.status !== 401) window.KET.toast(err.message || 'Could not reject the prize.', 'error');
+    }
+  }
+
   // ── Settings ──────────────────────────────────────────────────────────
 
   async function loadSettings() {
@@ -1185,6 +1307,11 @@
     $('#product-form').addEventListener('submit', saveProduct);
     $('#new-product').addEventListener('click', () => openProductModal(null));
     $('#blacklist-form').addEventListener('submit', addBlacklist);
+    $('#holiday-refresh').addEventListener('click', loadHoliday);
+    $('#holiday-cash-status').addEventListener('change', () => {
+      if (state.holiday) renderHolidayCash(state.holiday.cashPrizes || []);
+      else loadHoliday();
+    });
     $('#revoke-sessions').addEventListener('click', revokeAllSessions);
     $('#settings-form').addEventListener('submit', saveSettings);
     $('#manual-form').addEventListener('submit', saveManual);
@@ -1222,7 +1349,7 @@
 
     document.addEventListener('click', (event) => {
       const target = event.target.closest(
-        '[data-order-view],[data-order-refund],[data-order-confirm],[data-order-cancel],[data-order-revoke],[data-license-revoke],[data-license-blacklist],[data-product-edit],[data-user-blacklist],[data-user-unblacklist],[data-blacklist-remove]'
+        '[data-order-view],[data-order-refund],[data-order-confirm],[data-order-cancel],[data-order-revoke],[data-license-revoke],[data-license-blacklist],[data-product-edit],[data-user-blacklist],[data-user-unblacklist],[data-blacklist-remove],[data-cash-paid],[data-cash-reject]'
       );
       if (!target) return;
       const ds = target.dataset;
@@ -1239,6 +1366,8 @@
       } else if (ds.userBlacklist) setUserBlacklist(ds.userBlacklist, true);
       else if (ds.userUnblacklist) setUserBlacklist(ds.userUnblacklist, false);
       else if (ds.blacklistRemove) removeBlacklist(ds.blacklistRemove);
+      else if (ds.cashPaid) markHolidayCashPaid(ds.cashPaid);
+      else if (ds.cashReject) rejectHolidayCash(ds.cashReject);
     });
   }
 

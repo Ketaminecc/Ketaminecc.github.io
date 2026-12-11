@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/assets/logo-icon.png">
   <link rel="preload" href="/assets/fonts/Minecraftia.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/styles.css?v=27">
-  <link rel="stylesheet" href="/assets/offsets-theme.css?v=1">
+  <link rel="stylesheet" href="/assets/offsets-theme.css?v=5">
 </head>
 <body class="page-app" data-snow="off">
   <canvas id="snow" aria-hidden="true"></canvas>
@@ -63,7 +63,8 @@
         <button type="button" data-view="customers">Customers <span class="n">05</span></button>
         <button type="button" data-view="blacklist">Blacklist <span class="n">06</span></button>
         <button type="button" data-view="audit">Audit log <span class="n">07</span></button>
-        <button type="button" data-view="settings">Settings <span class="n">08</span></button>
+        <button type="button" data-view="holiday">Holiday <span class="n">08</span></button>
+        <button type="button" data-view="settings">Settings <span class="n">09</span></button>
       </nav>
 
       <div class="side-foot">
@@ -122,6 +123,42 @@
             <table class="data-table">
               <thead><tr><th>Order</th><th>Customer</th><th>Product</th><th>Amount</th><th>Status</th><th>License</th><th>Created</th><th>Actions</th></tr></thead>
               <tbody id="orders-body"><tr><td colspan="8" class="table-empty">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Holiday -->
+      <section class="admin-view" id="view-holiday">
+        <div class="admin-stats" id="holiday-stats"></div>
+        <div class="admin-card" style="padding:0;margin-bottom:1rem">
+          <div class="admin-toolbar" style="padding:1.1rem 1.1rem 0">
+            <h3 style="margin:0;flex:1">Cash prizes</h3>
+            <select class="select" id="holiday-cash-status" style="max-width:190px" aria-label="Filter cash prizes">
+              <option value="all">All cash prizes</option>
+              <option value="pending">Not requested</option>
+              <option value="requested">Payout requested</option>
+              <option value="paid">Paid</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <button class="btn btn-ghost btn-small" type="button" id="holiday-refresh">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Door</th><th>Customer</th><th>Amount</th><th>Status</th><th>Payout</th><th>Requested</th><th>Actions</th></tr></thead>
+              <tbody id="holiday-cash-body"><tr><td colspan="7" class="table-empty">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="admin-card" style="padding:0">
+          <div class="panel-head" style="padding:1.1rem">
+            <h3>Recent claims</h3>
+            <span class="sub">Newest first</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Day</th><th>Customer</th><th>Prize</th><th>Status</th><th>Claimed</th></tr></thead>
+              <tbody id="holiday-claims-body"><tr><td colspan="5" class="table-empty">Loading…</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -607,7 +644,7 @@
   </div>
 
   <script src="/assets/config.js?v=27"></script>
-  <script src="/assets/app.js?v=27"></script>
-  <script src="/assets/admin.js?v=31"></script>
+  <script src="/assets/app.js?v=29"></script>
+  <script src="/assets/admin.js?v=32"></script>
 </body>
 </html>

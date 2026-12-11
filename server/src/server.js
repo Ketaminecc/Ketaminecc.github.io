@@ -10,6 +10,7 @@ const { originGuard, cors } = require('./security');
 const { stripe, stripeConfigured, webhookSecret, retrieveCheckoutSession } = require('./stripe');
 const { getWebhookUrl, isValidWebhook } = require('./discord');
 const { publicPaymentMode } = require('./payments');
+const holiday = require('./holiday');
 
 const app = express();
 app.disable('x-powered-by');
@@ -75,6 +76,7 @@ app.post('/api/webhook/stripe', express.raw({ type: 'application/json', limit: '
       const order = getOrderBySession(session.id);
       if (order && order.status === 'pending') {
         db.prepare("UPDATE orders SET status = 'expired' WHERE id = ?").run(order.id);
+        holiday.releaseBalanceForOrder(order.id, 'expired');
       }
     }
 
@@ -150,6 +152,8 @@ const pages = {
   '/dashboard.html': 'dashboard.html',
   '/account': 'account.html',
   '/account.html': 'account.html',
+  '/advent': 'advent.html',
+  '/advent.html': 'advent.html',
   '/admin': 'admin.html',
   '/admin.html': 'admin.html',
   '/loader': 'loader.html',
@@ -212,6 +216,7 @@ async function reconcilePendingOrders() {
         console.log(`[stripe] reconciled paid order ${order.number}`);
       } else if (session.status === 'expired') {
         db.prepare("UPDATE orders SET status = 'expired' WHERE id = ? AND status = 'pending'").run(order.id);
+        holiday.releaseBalanceForOrder(order.id, 'expired');
       }
     } catch (err) {
       console.error(`[stripe] reconcile ${order.number} failed:`, err.message);
@@ -223,8 +228,25 @@ setInterval(() => {
   reconcilePendingOrders().catch((err) => console.error('[stripe] reconcile loop:', err.message));
 }, 5 * 60_000).unref();
 
+/* Balance holds and manual orders should not sit open forever. The Stripe
+   session itself expires after 30 minutes; this is the backstop for a missed
+   webhook, a closed tab, or a manual order the owner never confirmed. */
+setInterval(() => {
+  try {
+    const expired = holiday.expireStaleOrders();
+    if (expired) console.log(`[holiday] expired ${expired} stale order(s)`);
+  } catch (err) {
+    console.error('[holiday] stale order sweep:', err.message);
+  }
+}, 10 * 60_000).unref();
+
 setTimeout(() => {
   reconcilePendingOrders().catch((err) => console.error('[stripe] reconcile boot:', err.message));
+  try {
+    holiday.expireStaleOrders();
+  } catch (err) {
+    console.error('[holiday] stale order sweep boot:', err.message);
+  }
 }, 15_000).unref();
 
 // ── Boot ─────────────────────────────────────────────────────────────────────

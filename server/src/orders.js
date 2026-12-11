@@ -13,6 +13,7 @@ const {
 const { sendPurchaseLog } = require('./discord');
 const { normalizeGame } = require('./games');
 const { licenseTable } = require('./license-tables');
+const holiday = require('./holiday');
 
 const DAY = 86_400_000;
 
@@ -45,28 +46,71 @@ function licenseStatus(license) {
   return 'active';
 }
 
-function createOrder(user, product, { status = 'pending', paymentMethod = null, game = 'cs2' } = {}) {
+function createOrder(
+  user,
+  product,
+  {
+    status = 'pending',
+    paymentMethod = null,
+    game = 'cs2',
+    amountCents = null,
+    subtotalCents = null,
+    saleDiscountCents = 0,
+    couponCode = null,
+    couponDiscountCents = 0,
+    balanceAppliedCents = 0,
+    meta = null,
+  } = {}
+) {
   const number = generateOrderNumber();
   const id = newId('ord');
   const createdAt = Date.now();
   const targetGame = normalizeGame((product && product.game) || game);
+  const subtotal = Number.isFinite(subtotalCents) ? Math.max(0, Math.round(subtotalCents)) : product.priceCents;
+  const total = Number.isFinite(amountCents) ? Math.max(0, Math.round(amountCents)) : product.priceCents;
+  const balance = Math.max(0, Math.round(Number(balanceAppliedCents) || 0));
+  const details = {
+    ...(meta && typeof meta === 'object' ? meta : {}),
+    ...(saleDiscountCents ? { saleDiscountCents: Math.round(saleDiscountCents) } : {}),
+    ...(couponDiscountCents ? { couponDiscountCents: Math.round(couponDiscountCents) } : {}),
+    ...(balance ? { balanceAppliedCents: balance } : {}),
+  };
   db.prepare(
-    `INSERT INTO orders (id, number, user_id, product_id, product_name, amount_cents, currency, status, customer_email, payment_method, game, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO orders
+       (id, number, user_id, product_id, product_name, amount_cents, currency, status, customer_email,
+        payment_method, game, subtotal_cents, sale_discount_cents, coupon_code, coupon_discount_cents,
+        balance_applied_cents, meta, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     number,
     user.id,
     product.id,
     product.name,
-    product.priceCents,
+    total,
     product.currency,
     status,
     user.email,
     paymentMethod,
     targetGame,
+    subtotal,
+    Math.max(0, Math.round(Number(saleDiscountCents) || 0)),
+    couponCode ? String(couponCode).slice(0, 32) : null,
+    Math.max(0, Math.round(Number(couponDiscountCents) || 0)),
+    balance,
+    Object.keys(details).length ? JSON.stringify(details) : null,
     createdAt
   );
+
+  if (balance) {
+    try {
+      holiday.reserveBalanceForOrder(user.id, id, balance);
+    } catch (error) {
+      db.prepare("UPDATE orders SET status = 'failed' WHERE id = ?").run(id);
+      throw error;
+    }
+  }
+
   return getOrderById(id);
 }
 
@@ -202,6 +246,13 @@ async function fulfillOrder(order, { paymentIntent = null, sessionId = null, ip 
   const fresh = getOrderById(order.id);
   if (!fresh) throw new Error('Order not found');
   if (fresh.status === 'paid') {
+    // A previous fulfillment may have died after marking the order paid but
+    // before settling the balance hold. Committing is idempotent.
+    try {
+      holiday.commitBalanceForOrder(fresh.id);
+    } catch (err) {
+      console.error('[holiday] balance commit failed:', err.message);
+    }
     const existing = licenseForOrder(fresh.id);
     return {
       order: fresh,
@@ -234,6 +285,12 @@ async function fulfillOrder(order, { paymentIntent = null, sessionId = null, ip 
   ).run(paidAt, license.expires_at, paymentIntent, sessionId, fresh.id);
 
   const updated = getOrderById(fresh.id);
+  try {
+    holiday.commitBalanceForOrder(updated.id);
+    holiday.markCouponUsed(updated);
+  } catch (err) {
+    console.error('[holiday] order settlement failed:', err.message);
+  }
   const user = userForOrder(updated);
   let discord = { sent: false, reason: 'not_configured' };
   try {
@@ -265,6 +322,11 @@ function serializeOrderForUser(order) {
     productName: order.product_name,
     game: order.game || 'cs2',
     amountCents: order.amount_cents,
+    subtotalCents: order.subtotal_cents ?? order.amount_cents,
+    saleDiscountCents: order.sale_discount_cents || 0,
+    couponCode: order.coupon_code || null,
+    couponDiscountCents: order.coupon_discount_cents || 0,
+    balanceAppliedCents: order.balance_applied_cents || 0,
     currency: order.currency,
     paymentMethod: order.payment_method || null,
     paymentRef: order.payment_ref || null,

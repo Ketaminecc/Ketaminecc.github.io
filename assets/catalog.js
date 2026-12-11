@@ -126,6 +126,20 @@
     }
   }
 
+  function paintCompare(el, original, salePrice, currency) {
+    if (!el || !Number.isFinite(original) || !Number.isFinite(salePrice) || original <= salePrice) return;
+    const parent = el.parentElement;
+    if (!parent) return;
+    let compare = parent.querySelector('.library-compare');
+    if (!compare) {
+      compare = document.createElement('s');
+      compare.className = 'library-compare';
+      parent.appendChild(compare);
+    }
+    compare.textContent = KET.money(original, currency);
+    parent.classList.add('on-sale');
+  }
+
   function paintSummary(products) {
     const priced = products.filter((product) => Number.isFinite(product.priceCents));
     const min = priced.length ? Math.min(...priced.map((product) => product.priceCents)) : null;
@@ -147,7 +161,14 @@
       const pool = gamePriced.length ? gamePriced : fallbackPriced;
       if (!pool.length) return;
       const gameMin = Math.min(...pool.map((product) => product.priceCents));
-      el.textContent = KET.money(gameMin, pool[0].currency || 'usd');
+      const gameCurrency = pool[0].currency || 'usd';
+      el.textContent = KET.money(gameMin, gameCurrency);
+      const originalMin = Math.min(
+        ...pool.map((product) =>
+          Number.isFinite(product.compareAtPriceCents) ? product.compareAtPriceCents : product.priceCents
+        )
+      );
+      paintCompare(el, originalMin, gameMin, gameCurrency);
     });
 
     document.querySelectorAll('[data-plan-count]').forEach((el) => {

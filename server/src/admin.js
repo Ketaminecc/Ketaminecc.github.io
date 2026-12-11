@@ -32,6 +32,7 @@ const { publicPaymentMode } = require('./payments');
 const games = require('./games');
 const { LICENSE_TABLE_LIST, licenseTable } = require('./license-tables');
 const licensing = require('./licensing');
+const holiday = require('./holiday');
 
 const router = express.Router();
 
@@ -91,6 +92,9 @@ router.get('/overview', (_req, res) => {
       .get(now, now + 7 * 86_400_000).c,
     pendingOrders: db.prepare("SELECT COUNT(*) AS c FROM orders WHERE status = 'pending'").get().c,
     refunds30d: db.prepare("SELECT COUNT(*) AS c FROM orders WHERE status = 'refunded' AND refunded_at >= ?").get(thirtyDays).c,
+    holidayCashPending: db
+      .prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM advent_cash_prizes WHERE status IN ('pending', 'requested')")
+      .get().s,
   };
 
   const recent = db
@@ -112,6 +116,11 @@ function orderSummary(row) {
     product: row.product_name,
     game: row.game || 'cs2',
     amountCents: row.amount_cents,
+    subtotalCents: row.subtotal_cents ?? row.amount_cents,
+    saleDiscountCents: row.sale_discount_cents || 0,
+    couponCode: row.coupon_code || null,
+    couponDiscountCents: row.coupon_discount_cents || 0,
+    balanceAppliedCents: row.balance_applied_cents || 0,
     currency: row.currency,
     createdAt: row.created_at,
     paidAt: row.paid_at,
@@ -185,9 +194,10 @@ router.post('/orders/:number/refund', async (req, res) => {
   }
 
   db.prepare("UPDATE orders SET status = 'refunded', refunded_at = ? WHERE id = ?").run(Date.now(), order.id);
+  const balanceRefund = holiday.refundBalanceForOrder(order);
   const revoked = revokeLicensesForOrder(order.id, 'refund');
-  audit('admin', 'order.refund', order.number, { revoked, stripeRefund: stripeRefund?.id || null });
-  return res.json({ ok: true, revoked, refundId: stripeRefund?.id || null });
+  audit('admin', 'order.refund', order.number, { revoked, balanceRefund, stripeRefund: stripeRefund?.id || null });
+  return res.json({ ok: true, revoked, balanceRefund, refundId: stripeRefund?.id || null });
 });
 
 router.post('/orders/:number/confirm', async (req, res) => {
@@ -223,6 +233,7 @@ router.post('/orders/:number/cancel', (req, res) => {
     return res.status(409).json({ error: 'This order can no longer be cancelled.' });
   }
   db.prepare("UPDATE orders SET status = 'failed' WHERE id = ?").run(order.id);
+  holiday.releaseBalanceForOrder(order.id, 'admin-cancel');
   audit('admin', 'order.cancel', order.number, { previousStatus: order.status });
   res.json({ ok: true });
 });
@@ -853,6 +864,34 @@ router.get('/audit', (req, res) => {
       return { id: r.id, actor: r.actor, action: r.action, target: r.target, detail, createdAt: r.created_at };
     }),
   });
+});
+
+// ── Holiday / advent ─────────────────────────────────────────────────────────
+
+router.get('/holiday', (_req, res) => {
+  res.json(holiday.adminOverview());
+});
+
+router.get('/holiday/cash', (req, res) => {
+  res.json({ prizes: holiday.listCashPrizes(req.query.status || 'all') });
+});
+
+router.post('/holiday/cash/:id/paid', (req, res) => {
+  try {
+    const prize = holiday.markCashPaid(req.params.id, req.body?.reference, 'admin');
+    res.json({ ok: true, prize });
+  } catch (err) {
+    res.status(Number(err.status) || 400).json({ error: err.message });
+  }
+});
+
+router.post('/holiday/cash/:id/reject', (req, res) => {
+  try {
+    const prize = holiday.rejectCash(req.params.id, req.body?.reason, 'admin');
+    res.json({ ok: true, prize });
+  } catch (err) {
+    res.status(Number(err.status) || 400).json({ error: err.message });
+  }
 });
 
 // ── Settings / integrations ──────────────────────────────────────────────────

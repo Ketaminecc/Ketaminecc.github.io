@@ -448,7 +448,64 @@
     });
   }
 
+  function initHolidayTheme() {
+    const now = Date.now();
+    const start = Date.UTC(2026, 11, 1, 0, 0, 0);
+    const end = Date.UTC(2026, 11, 26, 0, 0, 0);
+    if (now < start || now >= end) return;
+
+    document.body.classList.add('holiday-theme');
+
+    const lights = document.createElement('div');
+    lights.className = 'xmas-lights';
+    lights.setAttribute('aria-hidden', 'true');
+
+    const top = document.createElement('div');
+    top.className = 'xmas-string xmas-string-top';
+    const topCount = Math.min(26, Math.max(16, Math.round(window.innerWidth / 64)));
+    for (let index = 0; index < topCount; index += 1) {
+      top.appendChild(document.createElement('i')).className = 'xmas-bulb';
+    }
+    lights.appendChild(top);
+
+    for (const side of ['left', 'right']) {
+      const string = document.createElement('div');
+      string.className = `xmas-string xmas-string-side xmas-${side}`;
+      for (let index = 0; index < 9; index += 1) {
+        string.appendChild(document.createElement('i')).className = 'xmas-bulb';
+      }
+      lights.appendChild(string);
+    }
+    document.body.appendChild(lights);
+
+    // The advent page has its own festive hero; every other store page gets a
+    // compact bar above the header. The calendar opens Dec 1, but the sale does
+    // not start until Dec 11, so the bar changes copy on the sale date.
+    if (document.body.classList.contains('page-advent') || document.getElementById('admin-shell')) return;
+    const header = document.querySelector('.site-header, .app-topbar');
+    if (!header) return;
+    const saleStart = Date.UTC(2026, 11, 11, 0, 0, 0);
+    const saleLive = now >= saleStart;
+    const bar = document.createElement('div');
+    bar.className = 'holiday-promo';
+    bar.innerHTML = saleLive
+      ? '<div class="container holiday-promo-inner">' +
+        '<span class="holiday-promo-tag">Holiday sale</span>' +
+        '<b>20% off every license</b>' +
+        '<span class="holiday-promo-ends">Ends Dec 25 · UTC</span>' +
+        '<a class="holiday-promo-link" href="/advent.html">Open advent calendar <span aria-hidden="true">→</span></a>' +
+        '</div>'
+      : '<div class="container holiday-promo-inner">' +
+        '<span class="holiday-promo-tag">Advent calendar</span>' +
+        '<b>One prize every day until Christmas</b>' +
+        '<span class="holiday-promo-ends">One door per UTC day</span>' +
+        '<a class="holiday-promo-link" href="/advent.html">Open advent calendar <span aria-hidden="true">→</span></a>' +
+        '</div>';
+    header.parentNode.insertBefore(bar, header);
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    initHolidayTheme();
     initSnow();
     initReveal();
     initNav();
