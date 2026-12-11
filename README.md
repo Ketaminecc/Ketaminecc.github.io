@@ -10,6 +10,7 @@ No Cloudflare, no external auth provider, no card data on this server.
 fwaf/
 ├─ index.html                 storefront / game catalog
 ├─ game.html                  CS2 game page and license plans
+├─ rust.html                  Rust game page and license plans
 ├─ login.html                 sign in / create account
 ├─ checkout.html              order review + payment
 ├─ checkout-success.html      license delivery
@@ -51,14 +52,17 @@ The database and all generated keys live in `server/data/store.db`.
 
 ## 2. How the purchase flow works
 
-1. Visitor picks a game on `index.html`, then a plan on `game.html` → `checkout.html`.
+1. Visitor picks a game on `index.html`, then a plan on `game.html` (CS2) or `rust.html`
+   (Rust) → `checkout.html`.
 2. Not signed in yet → forced to `login.html?next=/checkout?product=…`.
 3. Signed in → order is created as `pending`, Stripe Checkout opens. With manual payments
    enabled the order is created as `awaiting_payment` and the buyer gets payment instructions
    instead (see §4).
 4. Stripe calls `POST /api/webhook/stripe` (signature verified).
-5. Server issues `KET-XXXXX-XXXXX-XXXXX-XXXXX`, computes the expiration date, marks the
-   order paid.
+5. Server issues a game-scoped key (`KET-XXXXX-XXXXX-XXXXX-XXXXX` for CS2,
+   `RUST-XXXXX-XXXXX-XXXXX-XXXXX` for Rust), computes the expiration date, marks the
+   order paid. The loader checks the key's game on sign in and every heartbeat, so a
+   key from one title never activates the other.
 6. The success page polls the order and displays the key + exact expiry.
 7. Keys are listed on the independent `/dashboard.html` page and linked to the account email.
    `/account.html` holds orders and password settings only.

@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const { promisify } = require('util');
 const config = require('./config');
+const { keyPrefix } = require('./games');
 
 const scrypt = promisify(crypto.scrypt);
 const KEY = Buffer.from(config.encKey, 'hex');
@@ -92,9 +93,9 @@ function randomChars(length, alphabet = KEY_ALPHABET) {
   return out;
 }
 
-function generateLicenseKey() {
+function generateLicenseKey(game = 'cs2') {
   const groups = Array.from({ length: 4 }, () => randomChars(5));
-  return `KET-${groups.join('-')}`;
+  return `${keyPrefix(game)}-${groups.join('-')}`;
 }
 
 function normalizeLicenseKey(key) {
@@ -109,8 +110,10 @@ function licenseHash(key) {
 }
 
 function keyPreview(key) {
-  const clean = String(key || '').replace(/^KET-/, '');
-  return `KET-•••••-•••••-•••••-${clean.slice(-5)}`;
+  const value = String(key || '');
+  const prefix = value.split('-')[0] || 'KET';
+  const clean = value.replace(/^[A-Z]+-/, '');
+  return `${prefix}-•••••-•••••-•••••-${clean.slice(-5)}`;
 }
 
 function generateVerifyCode() {

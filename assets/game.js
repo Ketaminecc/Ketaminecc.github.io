@@ -4,6 +4,7 @@
   const grid = document.getElementById('plan-grid');
   if (!grid) return;
 
+  const game = String(document.body.dataset.game || grid.dataset.game || 'cs2').toLowerCase();
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -47,14 +48,14 @@
   }
 
   // The plan is already chosen when the buyer hits Purchase: go straight to
-  // checkout with that product. CS2 is the only game sold, so it travels as a
-  // constant and matches the checkout's required game parameter.
+  // checkout with that product and the game this page sells. The server
+  // re-checks that the pair matches before it creates an order.
   document.addEventListener('click', (event) => {
     const buy = event.target.closest('[data-buy]');
     if (!buy) return;
     event.preventDefault();
     window.location.assign(
-      `/checkout.html?product=${encodeURIComponent(buy.dataset.buy || '')}&game=cs2`
+      `/checkout.html?product=${encodeURIComponent(buy.dataset.buy || '')}&game=${encodeURIComponent(game)}`
     );
   });
 
@@ -72,7 +73,7 @@
 
   async function load() {
     installPointerGlow();
-    const { products } = await window.KET.loadCatalog();
+    const { products } = await window.KET.loadCatalog({ game });
     if (!products.length) {
       grid.innerHTML =
         '<div class="empty-state" style="grid-column:1/-1"><b>No plans live.</b>Check back soon.</div>';

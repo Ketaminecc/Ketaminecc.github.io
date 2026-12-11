@@ -33,6 +33,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY,
+    game TEXT NOT NULL DEFAULT 'cs2',
     slug TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     tagline TEXT,
@@ -157,8 +158,9 @@ for (const sql of [
   'ALTER TABLE orders ADD COLUMN payment_method TEXT',
   'ALTER TABLE orders ADD COLUMN payment_ref TEXT',
   'ALTER TABLE orders ADD COLUMN payment_claimed_at INTEGER',
-  // The game a license is bought for. Added after the first live orders, so
-  // every read falls back to cs2 for rows that predate the column.
+  // The game a product, order, or license belongs to. Added after the first
+  // live rows, so every read falls back to cs2 for rows that predate it.
+  'ALTER TABLE products ADD COLUMN game TEXT',
   'ALTER TABLE orders ADD COLUMN game TEXT',
   'ALTER TABLE licenses ADD COLUMN game TEXT',
 ]) {
@@ -167,6 +169,20 @@ for (const sql of [
   } catch {
     /* column already exists */
   }
+}
+try {
+  db.exec(`
+    UPDATE products
+       SET game = 'rust'
+     WHERE (game IS NULL OR game = '')
+       AND (slug LIKE 'rust-%' OR id GLOB 'prd_rust_*');
+    UPDATE products SET game = 'cs2' WHERE game IS NULL OR game = '' OR game NOT IN ('cs2', 'rust');
+    UPDATE orders SET game = 'cs2' WHERE game IS NULL OR game = '' OR game NOT IN ('cs2', 'rust');
+    UPDATE licenses SET game = 'cs2' WHERE game IS NULL OR game = '' OR game NOT IN ('cs2', 'rust');
+    CREATE INDEX IF NOT EXISTS idx_products_game ON products(game);
+  `);
+} catch (err) {
+  console.error('Game migration failed:', err.message);
 }
 try {
   db.exec(`
@@ -221,6 +237,7 @@ const now = Date.now();
 const seedProducts = [
   {
     id: 'prd_weekly',
+    game: 'cs2',
     slug: 'weekly',
     name: 'Weekly License',
     tagline: 'Short cycle access, delivered instantly.',
@@ -237,6 +254,7 @@ const seedProducts = [
   },
   {
     id: 'prd_monthly',
+    game: 'cs2',
     slug: 'monthly',
     name: 'Monthly License',
     tagline: 'The working plan for daily use.',
@@ -254,6 +272,7 @@ const seedProducts = [
   },
   {
     id: 'prd_lifetime',
+    game: 'cs2',
     slug: 'lifetime',
     name: 'Lifetime License',
     tagline: 'One payment. Permanent access.',
@@ -271,29 +290,94 @@ const seedProducts = [
   },
 ];
 
-if (db.prepare('SELECT COUNT(*) AS c FROM products').get().c === 0) {
-  const insert = db.prepare(`
-    INSERT INTO products (id, slug, name, tagline, description, price_cents, currency, duration_days, features, badge, note, sort, active, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
-  `);
-  for (const p of seedProducts) {
-    insert.run(
-      p.id,
-      p.slug,
-      p.name,
-      p.tagline,
-      p.tagline,
-      p.price_cents,
-      'usd',
-      p.duration_days,
-      JSON.stringify(p.features),
-      p.badge,
-      p.note,
-      p.sort,
-      now
-    );
-  }
+/* Rust has its own product rows, prices, and key namespace. It deliberately
+   does not share the CS2 rows: a product id is the authority for which game a
+   key is minted for. */
+const rustSeedProducts = [
+  {
+    id: 'prd_rust_weekly',
+    game: 'rust',
+    slug: 'rust-weekly',
+    name: 'Rust Weekly License',
+    tagline: 'Short cycle access to the Rust external.',
+    price_cents: 599,
+    duration_days: 7,
+    badge: 'STARTER',
+    note: '≈ €5.44 EUR / £4.54 GBP',
+    features: [
+      'Full access to the Rust external',
+      'Instant encrypted key delivery',
+      'Standard support channel',
+    ],
+    sort: 1,
+  },
+  {
+    id: 'prd_rust_monthly',
+    game: 'rust',
+    slug: 'rust-monthly',
+    name: 'Rust Monthly License',
+    tagline: 'The working plan for daily Rust use.',
+    price_cents: 1599,
+    duration_days: 30,
+    badge: 'MOST POPULAR',
+    note: '≈ €14.52 EUR / £12.11 GBP',
+    features: [
+      'Full access to the Rust external',
+      'Instant encrypted key delivery',
+      'Priority support channel',
+      'Free minor updates',
+    ],
+    sort: 2,
+  },
+  {
+    id: 'prd_rust_lifetime',
+    game: 'rust',
+    slug: 'rust-lifetime',
+    name: 'Rust Lifetime License',
+    tagline: 'One payment. Permanent Rust access.',
+    price_cents: 3000,
+    duration_days: null,
+    badge: 'BEST VALUE',
+    note: '≈ €27.24 EUR / £22.72 GBP',
+    features: [
+      'Full access to the Rust external',
+      'All future updates included',
+      '1-on-1 private developer line',
+      'Direct help & priority fixes',
+    ],
+    sort: 3,
+  },
+];
+
+const insertSeedProduct = db.prepare(`
+  INSERT OR IGNORE INTO products
+    (id, game, slug, name, tagline, description, price_cents, currency, duration_days, features, badge, note, sort, active, updated_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+`);
+
+function seedProductRow(p) {
+  insertSeedProduct.run(
+    p.id,
+    p.game,
+    p.slug,
+    p.name,
+    p.tagline,
+    p.tagline,
+    p.price_cents,
+    'usd',
+    p.duration_days,
+    JSON.stringify(p.features),
+    p.badge,
+    p.note,
+    p.sort,
+    now
+  );
 }
+
+if (db.prepare('SELECT COUNT(*) AS c FROM products').get().c === 0) {
+  for (const p of seedProducts) seedProductRow(p);
+}
+for (const p of rustSeedProducts) seedProductRow(p);
 
 // Rename the original "Pass" products in place (idempotent).
 db.prepare("UPDATE products SET name = 'Weekly License' WHERE slug = 'weekly' AND name = 'Weekly Pass'").run();
@@ -312,6 +396,7 @@ function mapProduct(row) {
   }
   return {
     id: row.id,
+    game: row.game || 'cs2',
     slug: row.slug,
     name: row.name,
     tagline: row.tagline,
@@ -328,11 +413,19 @@ function mapProduct(row) {
   };
 }
 
-function listProducts({ includeInactive = false } = {}) {
-  const sql = includeInactive
-    ? 'SELECT * FROM products ORDER BY sort ASC, price_cents ASC'
-    : 'SELECT * FROM products WHERE active = 1 ORDER BY sort ASC, price_cents ASC';
-  return db.prepare(sql).all().map(mapProduct);
+function listProducts({ includeInactive = false, game = null } = {}) {
+  const clauses = [];
+  const params = [];
+  if (!includeInactive) clauses.push('active = 1');
+  if (game) {
+    clauses.push('game = ?');
+    params.push(String(game).trim().toLowerCase());
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  return db
+    .prepare(`SELECT * FROM products ${where} ORDER BY game ASC, sort ASC, price_cents ASC`)
+    .all(...params)
+    .map(mapProduct);
 }
 
 function stockCounts() {

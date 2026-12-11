@@ -22,6 +22,7 @@ const config = require('./config');
 const { db, getSetting, isBlacklisted } = require('./db');
 const { normalizeLicenseKey, licenseHash, rateLimit } = require('./security');
 const { licenseStatus } = require('./orders');
+const games = require('./games');
 
 const router = express.Router();
 
@@ -146,6 +147,11 @@ router.post('/loader/info', lookupLimiter, (req, res) => {
       error: 'Hardware ID must be 64 lowercase hex characters.',
     });
   }
+  const requestedGame = String(req.body?.game || '').trim().toLowerCase();
+  if (requestedGame && !games.isGame(requestedGame)) {
+    return res.status(400).json({ ok: false, status: 'invalid_game', error: 'Unknown game.' });
+  }
+  const expectedGame = requestedGame || 'cs2';
   if (req.ip && isBlacklisted('ip', req.ip)) {
     return res.status(403).json({ ok: false, status: 'blacklisted', error: 'This network is blocked.' });
   }
@@ -160,6 +166,16 @@ router.post('/loader/info', lookupLimiter, (req, res) => {
   }
   if (isBlacklisted('key', row.key_hash)) {
     return res.status(403).json({ ok: false, status: 'blacklisted', error: 'That key is blocked.' });
+  }
+  const licenseGame = games.normalizeGame(row.game);
+  if (licenseGame !== expectedGame) {
+    return res.status(403).json({
+      ok: false,
+      status: 'wrong_product',
+      game: licenseGame,
+      requestedGame: expectedGame,
+      error: `This key is for ${games.gameLabel(licenseGame)}, not ${games.gameLabel(expectedGame)}.`,
+    });
   }
   return res.json(snapshot(row, { hwid, source: 'key' }));
 });
@@ -179,9 +195,25 @@ router.post('/loader/session', lookupLimiter, (req, res) => {
     return res.status(401).json({ ok: false, status: 'invalid_token', error: 'Session expired. Sign in again.' });
   }
 
+  const requestedGame = String(req.body?.game || '').trim().toLowerCase();
+  if (requestedGame && !games.isGame(requestedGame)) {
+    return res.status(400).json({ ok: false, status: 'invalid_game', error: 'Unknown game.' });
+  }
+  const expectedGame = requestedGame || 'cs2';
+
   const row = licenseById(claims.lid);
   if (!row) {
     return res.status(404).json({ ok: false, status: 'not_found', error: 'License record is missing.' });
+  }
+  const licenseGame = games.normalizeGame(row.game);
+  if (licenseGame !== expectedGame) {
+    return res.status(403).json({
+      ok: false,
+      status: 'wrong_product',
+      game: licenseGame,
+      requestedGame: expectedGame,
+      error: `This key is for ${games.gameLabel(licenseGame)}, not ${games.gameLabel(expectedGame)}.`,
+    });
   }
   return res.json(snapshot(row, { hwid, source: 'session' }));
 });

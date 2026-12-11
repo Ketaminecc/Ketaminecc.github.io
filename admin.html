@@ -140,8 +140,8 @@
             </div>
             <div class="table-wrap" style="border:0;border-top:1px solid var(--line)">
               <table class="data-table">
-                <thead><tr><th>Key</th><th>Product</th><th>Owner</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead>
-                <tbody id="licenses-body"><tr><td colspan="6" class="table-empty">Loading…</td></tr></tbody>
+                <thead><tr><th>Key</th><th>Game</th><th>Product</th><th>Owner</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead>
+                <tbody id="licenses-body"><tr><td colspan="7" class="table-empty">Loading…</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -151,6 +151,13 @@
               <h3>Reseller bundle</h3>
               <div class="form-error" id="reseller-error" role="alert"></div>
               <form id="reseller-form">
+                <div class="field">
+                  <label for="reseller-game">Game</label>
+                  <select class="select" id="reseller-game">
+                    <option value="cs2">Counter-Strike 2</option>
+                    <option value="rust">Rust</option>
+                  </select>
+                </div>
                 <div class="field-row">
                   <div class="field">
                     <label for="reseller-quantity">Keys per license term</label>
@@ -161,8 +168,8 @@
                     <input class="input" id="reseller-label" type="text" maxlength="80" placeholder="Optional, e.g. December resellers">
                   </div>
                 </div>
-                <button class="btn btn-primary btn-block" type="submit" id="reseller-submit">Generate 70 of each &amp; download .txt</button>
-                <p class="form-note" style="margin-top:.6rem">Creates a separate reseller pool for every active license term. These keys are not used by storefront checkout; customers redeem them from their dashboard.</p>
+                <button class="btn btn-primary btn-block" type="submit" id="reseller-submit">Generate 70 CS2 keys per term &amp; download .txt</button>
+                <p class="form-note" style="margin-top:.6rem">Creates a separate reseller pool for the selected game's active license terms. Keys are never mixed across games and are not used by storefront checkout; customers redeem them from their dashboard.</p>
               </form>
               <div id="reseller-result" hidden>
                 <hr class="hr">
@@ -259,8 +266,8 @@
         <div class="admin-card" style="padding:0">
           <div class="table-wrap" style="border:0">
             <table class="data-table">
-              <thead><tr><th>Name</th><th>Price</th><th>Duration</th><th>Badge</th><th>Active</th><th>Updated</th><th>Actions</th></tr></thead>
-              <tbody id="products-body"><tr><td colspan="7" class="table-empty">Loading…</td></tr></tbody>
+              <thead><tr><th>Name</th><th>Game</th><th>Price</th><th>Duration</th><th>Badge</th><th>Active</th><th>Updated</th><th>Actions</th></tr></thead>
+              <tbody id="products-body"><tr><td colspan="8" class="table-empty">Loading…</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -500,6 +507,13 @@
       <div class="form-error" id="product-error" role="alert"></div>
       <form id="product-form">
         <input type="hidden" id="product-id">
+        <div class="field">
+          <label for="product-game">Game</label>
+          <select class="select" id="product-game">
+            <option value="cs2">Counter-Strike 2</option>
+            <option value="rust">Rust</option>
+          </select>
+        </div>
         <div class="field-row">
           <div class="field">
             <label for="product-name">Name</label>
@@ -589,6 +603,6 @@
 
   <script src="/assets/config.js?v=27"></script>
   <script src="/assets/app.js?v=27"></script>
-  <script src="/assets/admin.js?v=29"></script>
+  <script src="/assets/admin.js?v=30"></script>
 </body>
 </html>

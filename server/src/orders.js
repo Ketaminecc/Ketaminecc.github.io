@@ -11,6 +11,7 @@ const {
   decryptText,
 } = require('./security');
 const { sendPurchaseLog } = require('./discord');
+const { normalizeGame } = require('./games');
 
 const DAY = 86_400_000;
 
@@ -47,6 +48,7 @@ function createOrder(user, product, { status = 'pending', paymentMethod = null, 
   const number = generateOrderNumber();
   const id = newId('ord');
   const createdAt = Date.now();
+  const targetGame = normalizeGame((product && product.game) || game);
   db.prepare(
     `INSERT INTO orders (id, number, user_id, product_id, product_name, amount_cents, currency, status, customer_email, payment_method, game, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -61,7 +63,7 @@ function createOrder(user, product, { status = 'pending', paymentMethod = null, 
     status,
     user.email,
     paymentMethod,
-    game,
+    targetGame,
     createdAt
   );
   return getOrderById(id);
@@ -83,7 +85,11 @@ function createLicenseRecord({
   const id = newId('lic');
   const hash = licenseHash(key);
   const ownerEmail = email || (order ? order.customer_email : null);
-  const ownerGame = game || (order ? order.game : null) || 'cs2';
+  // The product owns the game. An explicit game is only a fallback for
+  // hand-built records; it can never retag a Rust product as CS2 stock.
+  const ownerGame = normalizeGame(
+    (product && product.game) || game || (order && order.game) || 'cs2'
+  );
   db.prepare(
     `INSERT INTO licenses (id, order_id, user_id, product_id, email, key_enc, key_hash, key_preview, status, issued_at, expires_at, duration_days, game, note)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -106,18 +112,19 @@ function createLicenseRecord({
   return db.prepare('SELECT * FROM licenses WHERE id = ?').get(id);
 }
 
-function generateUniqueKey() {
-  let key = generateLicenseKey();
+function generateUniqueKey(game = 'cs2') {
+  let key = generateLicenseKey(game);
   let attempts = 0;
   while (db.prepare('SELECT 1 AS hit FROM licenses WHERE key_hash = ?').get(licenseHash(key)) && attempts < 6) {
-    key = generateLicenseKey();
+    key = generateLicenseKey(game);
     attempts += 1;
   }
   return key;
 }
 
 function issueKey({ product, order = null, userId = null, durationDays, note = null, email = null, game = null }) {
-  const key = generateUniqueKey();
+  const targetGame = normalizeGame((product && product.game) || game || (order && order.game) || 'cs2');
+  const key = generateUniqueKey(targetGame);
   const issuedAt = Date.now();
   const days = durationDays === undefined ? product.durationDays : durationDays;
   const expiresAt = days === null || days === undefined ? null : issuedAt + Number(days) * DAY;
@@ -131,13 +138,14 @@ function issueKey({ product, order = null, userId = null, durationDays, note = n
     note,
     userId,
     email,
-    game,
+    game: targetGame,
   });
   return { license, key };
 }
 
-function issueStockKey({ product, durationDays, note = null, status = 'stock' }) {
-  const key = generateUniqueKey();
+function issueStockKey({ product, durationDays, note = null, status = 'stock', game = null }) {
+  const targetGame = normalizeGame((product && product.game) || game || 'cs2');
+  const key = generateUniqueKey(targetGame);
   const days = durationDays === undefined ? product.durationDays : durationDays;
   const license = createLicenseRecord({
     product,
@@ -147,14 +155,18 @@ function issueStockKey({ product, durationDays, note = null, status = 'stock' })
     durationDays: days ?? null,
     note,
     status,
+    game: targetGame,
   });
   return { license, key };
 }
 
 function claimStockKey(order, product) {
+  const targetGame = normalizeGame((product && product.game) || order.game || 'cs2');
   const row = db
-    .prepare("SELECT * FROM licenses WHERE product_id = ? AND status = 'stock' ORDER BY issued_at ASC LIMIT 1")
-    .get(product.id);
+    .prepare(
+      "SELECT * FROM licenses WHERE product_id = ? AND game = ? AND status = 'stock' ORDER BY issued_at ASC LIMIT 1"
+    )
+    .get(product.id, targetGame);
   if (!row) return null;
   const issuedAt = Date.now();
   const days = row.duration_days === undefined ? product.durationDays : row.duration_days;
@@ -163,11 +175,19 @@ function claimStockKey(order, product) {
     .prepare(
       `UPDATE licenses
           SET status = 'active', order_id = ?, user_id = ?, email = ?, issued_at = ?, expires_at = ?,
-              game = COALESCE(game, ?)
-        WHERE id = ? AND status = 'stock'`
+              game = ?
+        WHERE id = ? AND status = 'stock' AND game = ?`
     )
-    .run(order.id, order.user_id, order.customer_email, issuedAt, expiresAt,
-      order.game || 'cs2', row.id);
+    .run(
+      order.id,
+      order.user_id,
+      order.customer_email,
+      issuedAt,
+      expiresAt,
+      targetGame,
+      row.id,
+      targetGame
+    );
   if (!result.changes) return null;
   const license = db.prepare('SELECT * FROM licenses WHERE id = ?').get(row.id);
   return { license, key: decryptText(license.key_enc) };
@@ -188,6 +208,7 @@ async function fulfillOrder(order, { paymentIntent = null, sessionId = null, ip 
 
   const product = getProduct(fresh.product_id) || {
     id: fresh.product_id,
+    game: fresh.game || 'cs2',
     durationDays: 30,
     name: fresh.product_name,
   };
@@ -252,6 +273,7 @@ function serializeOrderForUser(order) {
           key,
           preview: license.key_preview,
           status: licenseStatus(license),
+          game: license.game || order.game || 'cs2',
           issuedAt: license.issued_at,
           expiresAt: license.expires_at,
         }
@@ -270,6 +292,7 @@ function serializeLicenseAdmin(row) {
     id: row.id,
     productId: row.product_id,
     productName: row.product_name || null,
+    game: row.game || 'cs2',
     userId: row.user_id,
     email: row.email || null,
     orderNumber: row.order_number || null,

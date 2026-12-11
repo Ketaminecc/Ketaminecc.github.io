@@ -2,6 +2,7 @@
 
 const express = require('express');
 const config = require('./config');
+const games = require('./games');
 const { db, getProduct, listProducts, getSetting, isBlacklisted, audit, stockCounts } = require('./db');
 const {
   normalizeEmail,
@@ -33,14 +34,6 @@ const { sendPaymentClaim } = require('./discord');
 
 const router = express.Router();
 
-// A license belongs to exactly one game. Anything unrecognised falls back to
-// cs2 so a hand-edited request cannot invent a product.
-const GAMES = new Set(['cs2', 'roblox']);
-function normalizeGame(value) {
-  const game = String(value || '').trim().toLowerCase();
-  return GAMES.has(game) ? game : 'cs2';
-}
-
 function mePayload(user) {
   return {
     id: user.id,
@@ -60,6 +53,7 @@ function claimEmailLicenses(user) {
 function publicProduct(p, stock = 0) {
   return {
     id: p.id,
+    game: p.game || 'cs2',
     slug: p.slug,
     name: p.name,
     tagline: p.tagline,
@@ -115,9 +109,14 @@ router.get('/crypto/rates', rateLimit({ windowMs: 60_000, max: 60, key: 'crypto-
   }
 });
 
-router.get('/products', (_req, res) => {
+router.get('/products', (req, res) => {
+  const requested = String(req.query.game || '').trim().toLowerCase();
+  if (requested && !games.isGame(requested)) {
+    return res.status(400).json({ error: 'Unknown game.' });
+  }
   const counts = stockCounts();
-  res.json({ products: listProducts().map((p) => publicProduct(p, counts[p.id] || 0)) });
+  const products = listProducts(requested ? { game: requested } : {});
+  return res.json({ products: products.map((p) => publicProduct(p, counts[p.id] || 0)) });
 });
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
@@ -213,6 +212,18 @@ router.post('/checkout', requireUser, rateLimit({ windowMs: 10 * 60_000, max: 15
     return res.status(403).json({ error: 'Checkout is restricted for this account.' });
   }
 
+  // The product is the source of truth. An omitted game is fine for older
+  // clients, but an explicit mismatch is rejected so a Rust product can never
+  // be bought into the CS2 namespace (or the reverse).
+  const requestedGame = String(req.body?.game || '').trim().toLowerCase();
+  if (requestedGame && !games.isGame(requestedGame)) {
+    return res.status(400).json({ error: 'Unknown game.' });
+  }
+  const productGame = product.game || 'cs2';
+  if (requestedGame && requestedGame !== productGame) {
+    return res.status(409).json({ error: 'That plan belongs to a different game.' });
+  }
+
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   const mode = publicPaymentMode();
 
@@ -225,12 +236,12 @@ router.post('/checkout', requireUser, rateLimit({ windowMs: 10 * 60_000, max: 15
     const order = createOrder(user, product, {
       status: 'awaiting_payment',
       paymentMethod: method,
-      game: normalizeGame(req.body?.game),
+      game: productGame,
     });
     return res.json({ mode: 'manual', order: serializeOrderForUser(order) });
   }
 
-  const order = createOrder(user, product, { game: normalizeGame(req.body?.game) });
+  const order = createOrder(user, product, { game: productGame });
 
   if (mode === 'disabled') {
     db.prepare("UPDATE orders SET status = 'failed' WHERE id = ?").run(order.id);
@@ -466,6 +477,10 @@ router.post(
 
 router.get('/license/validate', rateLimit({ windowMs: 60_000, max: 90, key: 'validate' }), (req, res) => {
   const key = String(req.query.key || '');
+  const requestedGame = String(req.query.game || '').trim().toLowerCase();
+  if (requestedGame && !games.isGame(requestedGame)) {
+    return res.status(400).json({ valid: false, error: 'Unknown game.' });
+  }
   if (!normalizeLicenseKey(key)) return res.status(400).json({ valid: false, error: 'Missing license key.' });
   const row = db
     .prepare(
@@ -481,6 +496,16 @@ router.get('/license/validate', rateLimit({ windowMs: 60_000, max: 90, key: 'val
   if (!row) return res.json({ valid: false, status: 'not_found' });
   if (isBlacklisted('key', row.key_hash)) {
     return res.json({ valid: false, status: 'blacklisted', product: row.product_name });
+  }
+  const licenseGame = row.game || 'cs2';
+  if (requestedGame && requestedGame !== licenseGame) {
+    return res.json({
+      valid: false,
+      status: 'wrong_product',
+      product: row.product_name,
+      game: licenseGame,
+      requestedGame,
+    });
   }
   const status = row.user_blacklisted ? 'revoked' : licenseStatus(row);
   return res.json({
@@ -600,6 +625,7 @@ router.post('/internal/reveal', rateLimit({ windowMs: 60_000, max: 30, key: 'bot
     purchaseId: order.number,
     status: order.status,
     product: order.product_name,
+    game: order.game || 'cs2',
     amountCents: order.amount_cents,
     currency: order.currency,
     customerEmail: order.customer_email,

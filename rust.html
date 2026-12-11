@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#090909">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.ketaminecc.website https://api.ketaminecc.site https://*.lhr.life https://*.tunnelmole.net https://*.trycloudflare.com; base-uri 'self'; form-action 'self' https://checkout.stripe.com">
-  <title>Rust External — Coming Soon — Ketamine.cc</title>
-  <meta name="description" content="Rust External is coming soon. Weekly, monthly, and lifetime licenses are planned at CS2 prices; checkout unlocks when the build ships.">
-  <meta property="og:title" content="Rust External — Coming Soon — Ketamine.cc">
-  <meta property="og:description" content="An external build for Rust. Planned weekly, monthly, and lifetime licenses at the same prices as CS2.">
+  <title>Rust External Licenses — Ketamine.cc</title>
+  <meta name="description" content="Buy a Rust External license from $5.99. Weekly, monthly, or lifetime access with instant encrypted key delivery and a dedicated RUST key namespace.">
+  <meta property="og:title" content="Rust External Licenses — Ketamine.cc">
+  <meta property="og:description" content="The Rust external build. Weekly, monthly, or lifetime — delivered instantly to your dashboard.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="https://www.ketaminecc.website/assets/game-rust-box.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -16,12 +16,12 @@
   <link rel="apple-touch-icon" href="/assets/logo-icon.png">
   <link rel="preload" href="/assets/fonts/Minecraftia.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="/assets/game-rust-box.jpg" as="image">
-  <link rel="stylesheet" href="/assets/styles.css?v=27">
+  <link rel="stylesheet" href="/assets/styles.css?v=28">
   <link rel="stylesheet" href="/assets/offsets-theme.css?v=4">
   <link rel="stylesheet" href="/assets/shop.css?v=3">
   <script src="/assets/mascot-boot.js?v=1"></script>
 </head>
-<body class="page-home page-shop page-game">
+<body class="page-home page-shop page-game" data-game="rust">
   <canvas id="snow" aria-hidden="true"></canvas>
 
   <header class="site-header">
@@ -60,25 +60,24 @@
     <section class="game-hero container">
       <div class="game-hero-art">
         <img src="/assets/game-rust-box.jpg" alt="Rust External box art" width="1447" height="2000" fetchpriority="high">
-        <span class="coming-ribbon" aria-hidden="true"><span>Coming soon</span></span>
       </div>
       <div class="game-hero-copy">
         <h1>Rust <span>External</span></h1>
-        <p class="lead">An external build for Rust, in development now. The license lineup and prices are already set — checkout stays locked until the build is ready.</p>
+        <p class="lead">The external build for Rust. One loader, one menu, and a license minted for Rust — no cross-game keys, no subscription.</p>
         <ul class="game-feature-list">
           <li>External build, no internal injection</li>
-          <li>Same license terms as CS2</li>
-          <li>Encrypted key delivery at launch</li>
+          <li>Instant encrypted key delivery</li>
           <li>Keys stored in your dashboard</li>
+          <li>Separate RUST key namespace</li>
         </ul>
         <div class="game-meta">
-          <span><b>3</b> planned terms</span>
-          <span><b>$5.99</b> starting price</span>
-          <span><b>Coming soon</b> release</span>
+          <span><b data-plan-count>3</b> license terms</span>
+          <span><b data-from-price>$5.99</b> starting price</span>
+          <span><b>Instant</b> delivery</span>
         </div>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="#plans">See planned licenses <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="btn btn-ghost" href="mailto:support@ketaminecc.site" data-support-email>Ask about Rust</a>
+          <a class="btn btn-primary" href="#plans">Choose a license <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="#questions">Rust questions</a>
         </div>
       </div>
     </section>
@@ -89,86 +88,15 @@
           <span class="kicker">Pricing</span>
           <h2>License plans</h2>
         </div>
-        <span class="section-meta">Coming soon</span>
+        <span class="section-meta">Instant delivery</span>
       </div>
-
-      <div class="coming-notice">
-        <strong>Checkout is locked</strong>
-        <span>These are the planned Rust External prices. Nothing can be purchased until the build ships.</span>
+      <div class="license-grid" id="plan-grid">
+        <div class="license-skeleton"></div>
+        <div class="license-skeleton"></div>
+        <div class="license-skeleton"></div>
       </div>
-
-      <div class="license-grid">
-        <article class="license-card">
-          <div class="license-top">
-            <span class="license-badge">Starter</span>
-            <span class="license-duration">7 days</span>
-          </div>
-          <h3 class="license-name">Weekly License</h3>
-          <p class="license-tagline">Short cycle access, delivered instantly at release.</p>
-          <div class="license-price">
-            <span class="amount">$5.99</span>
-            <span class="currency">USD</span>
-          </div>
-          <div class="license-stock empty">Coming soon</div>
-          <ul class="license-features">
-            <li>Full access to the external build</li>
-            <li>Encrypted key delivery at launch</li>
-            <li>Key stored in your dashboard</li>
-          </ul>
-          <div class="license-foot">
-            <button class="btn btn-ghost btn-block" type="button" disabled>Coming soon</button>
-            <span class="license-secure">Not purchasable until release</span>
-          </div>
-        </article>
-
-        <article class="license-card featured">
-          <div class="license-top">
-            <span class="license-badge">Most popular</span>
-            <span class="license-duration">1 month</span>
-          </div>
-          <h3 class="license-name">Monthly License</h3>
-          <p class="license-tagline">The working plan for daily use.</p>
-          <div class="license-price">
-            <span class="amount">$15.99</span>
-            <span class="currency">USD</span>
-          </div>
-          <div class="license-stock empty">Coming soon</div>
-          <ul class="license-features">
-            <li>Full access to the external build</li>
-            <li>Encrypted key delivery at launch</li>
-            <li>Priority support</li>
-          </ul>
-          <div class="license-foot">
-            <button class="btn btn-primary btn-block" type="button" disabled>Coming soon</button>
-            <span class="license-secure">Not purchasable until release</span>
-          </div>
-        </article>
-
-        <article class="license-card">
-          <div class="license-top">
-            <span class="license-badge">Best value</span>
-            <span class="license-duration">Lifetime</span>
-          </div>
-          <h3 class="license-name">Lifetime License</h3>
-          <p class="license-tagline">One payment. Permanent access.</p>
-          <div class="license-price">
-            <span class="amount">$30</span>
-            <span class="currency">USD</span>
-          </div>
-          <div class="license-stock empty">Coming soon</div>
-          <ul class="license-features">
-            <li>Full access to the external build</li>
-            <li>All future updates included</li>
-            <li>1-on-1 private support</li>
-          </ul>
-          <div class="license-foot">
-            <button class="btn btn-ghost btn-block" type="button" disabled>Coming soon</button>
-            <span class="license-secure">Not purchasable until release</span>
-          </div>
-        </article>
-      </div>
-
-      <p class="license-note"><b>Same prices as CS2.</b> Weekly is $5.99, monthly is $15.99, and lifetime is $30. Checkout unlocks when the Rust External build ships.</p>
+      <noscript><p class="license-note">Enable JavaScript to load the live Rust license plans.</p></noscript>
+      <p class="license-note"><b>One game, one key.</b> Every plan unlocks the same Rust external build; terms differ by length only. Rust keys start with RUST and appear in the dashboard as soon as payment clears.</p>
     </section>
 
     <section class="shop-section container" id="questions">
@@ -177,20 +105,20 @@
           <span class="kicker">Support</span>
           <h2>Rust questions</h2>
         </div>
-        <span class="section-meta">Before release</span>
+        <span class="section-meta">Before you buy</span>
       </div>
       <div class="question-grid">
         <article class="question-card">
-          <h3>When does it launch?</h3>
-          <p>There is no release date yet. The page is live so the license lineup and pricing are clear before checkout opens.</p>
+          <h3>How fast is delivery?</h3>
+          <p>Immediately after payment clears. The key is shown on the confirmation page and saved to your dashboard.</p>
         </article>
         <article class="question-card">
-          <h3>Will these prices change?</h3>
-          <p>The planned prices match CS2: $5.99 weekly, $15.99 monthly, and $30 lifetime. Those are the intended launch prices.</p>
+          <h3>Does a CS2 key work here?</h3>
+          <p>No. Rust licenses are minted with a RUST- prefix and activate only the Rust external. CS2 keys stay on CS2, and the server checks the game on every sign in and heartbeat.</p>
         </article>
         <article class="question-card">
-          <h3>Can I buy early?</h3>
-          <p>No. Pre-orders are not open, and every purchase button is disabled until the build is released. Questions? <a class="link" href="mailto:support@ketaminecc.site" data-support-email>support@ketaminecc.site</a>.</p>
+          <h3>Need help?</h3>
+          <p><a class="link" href="mailto:support@ketaminecc.site" data-support-email>support@ketaminecc.site</a> or <a class="link" href="#" data-discord-link>Discord</a>. Include your order number.</p>
         </article>
       </div>
     </section>
@@ -209,6 +137,8 @@
 
   <script src="/assets/config.js?v=27"></script>
   <script src="/assets/app.js?v=27"></script>
+  <script src="/assets/catalog.js?v=2"></script>
+  <script src="/assets/game.js?v=2"></script>
   <script src="/assets/mascot-chat.js?v=4" defer></script>
 </body>
 </html>

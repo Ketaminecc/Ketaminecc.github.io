@@ -63,6 +63,7 @@ async function createCheckoutSession({ order, product, user }) {
   const client = stripe();
   if (!client) throw new Error('Stripe is not configured');
   const base = config.siteUrl;
+  const game = order.game || product.game || 'cs2';
   return client.checkout.sessions.create({
     mode: 'payment',
     customer_email: user.email,
@@ -74,6 +75,7 @@ async function createCheckoutSession({ order, product, user }) {
       orderNumber: order.number,
       productId: product.id,
       userId: user.id,
+      game,
     },
     /* Dynamic price_data has no Stripe product tax code. Accounts with
        Managed Payments enabled reject that unless it is disabled per session. */
@@ -84,6 +86,7 @@ async function createCheckoutSession({ order, product, user }) {
         orderNumber: order.number,
         productId: product.id,
         userId: user.id,
+        game,
       },
     },
     line_items: [
@@ -100,7 +103,9 @@ async function createCheckoutSession({ order, product, user }) {
       },
     ],
     success_url: `${base}/checkout-success.html?order=${encodeURIComponent(order.number)}`,
-    cancel_url: `${base}/checkout.html?product=${encodeURIComponent(product.slug)}&canceled=1`,
+    cancel_url: `${base}/checkout.html?product=${encodeURIComponent(product.slug)}&game=${encodeURIComponent(
+      game
+    )}&canceled=1`,
     expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
   });
 }

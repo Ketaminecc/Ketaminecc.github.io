@@ -41,6 +41,8 @@
   }
 
   const paymentLabels = { cashapp: 'Cash App', paypal: 'PayPal', crypto: 'Crypto', stripe: 'Stripe', demo: 'Demo' };
+  const gameLabels = { cs2: 'CS2', rust: 'Rust' };
+  const gameLabel = (game) => gameLabels[game] || game || 'CS2';
 
   const orderPill = (status) =>
     pill(status, {
@@ -172,7 +174,7 @@
         <tr>
           <td class="num">${esc(order.number)}</td>
           <td>${esc(order.email)}</td>
-          <td>${esc(order.product)}</td>
+          <td>${esc(order.product)}<div class="dim" style="font-size:.65rem">${esc(gameLabel(order.game))}</div></td>
           <td class="num">${money(order.amountCents, order.currency)}</td>
           <td>${orderPill(order.status)}</td>
           <td class="dim">${date(order.createdAt, true)}</td>
@@ -203,7 +205,7 @@
             manual ? `<div class="dim" style="font-size:.65rem">${esc(paymentLabels[order.paymentMethod] || order.paymentMethod)}</div>` : ''
           }</td>
           <td>${esc(order.email)}</td>
-          <td>${esc(order.product)}</td>
+          <td>${esc(order.product)}<div class="dim" style="font-size:.65rem">${esc(gameLabel(order.game))}</div></td>
           <td class="num">${money(order.amountCents, order.currency)}</td>
           <td>${orderPill(order.status)}</td>
           <td>${order.licenseStatus ? licensePill(order.licenseStatus) : '<span class="dim">—</span>'}</td>
@@ -272,6 +274,7 @@
         <div class="summary-line"><span>Status</span><span>${orderPill(o.status)}</span></div>
         <div class="summary-line"><span>Customer</span><span>${esc(o.customerName || '—')} · ${esc(o.email)}</span></div>
         <div class="summary-line"><span>Product</span><span>${esc(o.product)}</span></div>
+        <div class="summary-line"><span>Game</span><span>${esc(gameLabel(o.game))}</span></div>
         <div class="summary-line"><span>Amount</span><span>${money(o.amountCents, o.currency)}</span></div>
         <div class="summary-line"><span>Payment method</span><span>${esc(paymentLabels[o.paymentMethod] || o.paymentMethod || '—')}</span></div>
         <div class="summary-line"><span>Claim reference</span><span>${esc(o.paymentRef || '—')}</span></div>
@@ -388,10 +391,9 @@
     const options = state.products
       .map(
         (product) =>
-          `<option value="${esc(product.id)}">${esc(product.name)}${product.active ? '' : ' (hidden)'} — ${money(
-            product.priceCents,
-            product.currency
-          )}</option>`
+          `<option value="${esc(product.id)}">${esc(gameLabel(product.game))} · ${esc(product.name)}${
+            product.active ? '' : ' (hidden)'
+          } — ${money(product.priceCents, product.currency)}</option>`
       )
       .join('');
     ['#license-product', '#redeem-product'].forEach((selector) => {
@@ -415,10 +417,18 @@
       const reseller = data.reseller || [];
       const pools = [];
       if (stock.length) {
-        pools.push(`Store stock: ${stock.map((row) => `${row.productName} ${row.count}`).join(' · ')}`);
+        pools.push(
+          `Store stock: ${stock
+            .map((row) => `${row.productName} [${gameLabel(row.game)}] ${row.count}`)
+            .join(' · ')}`
+        );
       }
       if (reseller.length) {
-        pools.push(`Reseller pool: ${reseller.map((row) => `${row.productName} ${row.count}`).join(' · ')}`);
+        pools.push(
+          `Reseller pool: ${reseller
+            .map((row) => `${row.productName} [${gameLabel(row.game)}] ${row.count}`)
+            .join(' · ')}`
+        );
       }
       stockLine.textContent = pools.length
         ? pools.join(' | ')
@@ -426,7 +436,7 @@
     }
     const body = $('#licenses-body');
     if (!data.licenses.length) {
-      body.innerHTML = emptyRow(6, 'No licenses found.');
+      body.innerHTML = emptyRow(7, 'No licenses found.');
       return;
     }
     body.innerHTML = data.licenses
@@ -434,6 +444,7 @@
         (license) => `
         <tr>
           <td class="num key-cell">${esc(license.key || license.preview)}</td>
+          <td><span class="pill neutral">${esc(gameLabel(license.game))}</span></td>
           <td>${esc(license.productName || '—')}</td>
           <td>${license.status === 'stock' ? '<span class="dim">In stock</span>' : license.status === 'reseller' ? '<span class="dim">Reseller pool</span>' : esc(license.email || license.note || 'unassigned')}</td>
           <td>${licensePill(license.status)}</td>
@@ -500,7 +511,10 @@
           </div>`
         )
         .join('');
-      window.KET.toast(`${result.keys.length} keys added to stock for ${result.product}.`, 'ok');
+      window.KET.toast(
+        `${result.keys.length} ${gameLabel(result.game)} keys added to stock for ${result.product}.`,
+        'ok'
+      );
       await loadLicenses();
     } catch (err) {
       if (err.status !== 401) showError('license-error', err.message || 'Restock failed.');
@@ -512,12 +526,14 @@
 
   function resellerButtonLabel() {
     const quantity = Math.min(500, Math.max(1, Number($('#reseller-quantity').value) || 70));
-    return `Generate ${quantity} of each & download .txt`;
+    const game = $('#reseller-game')?.value || 'cs2';
+    return `Generate ${quantity} ${gameLabel(game)} keys per term & download .txt`;
   }
 
   function resellerFilename(batch) {
     const id = batch?.batch?.id || `reseller-${Date.now()}`;
-    return `ketamine-${id.toLowerCase()}.txt`;
+    const game = batch?.batch?.game || 'cs2';
+    return `ketamine-${game}-${id.toLowerCase()}.txt`;
   }
 
   function resellerText(batch) {
@@ -532,6 +548,7 @@
     const lines = [
       'KETAMINE.CC - RESELLER LICENSE KEYS',
       `Batch: ${batch.batch.id}${label}`,
+      `Game: ${batch.batch.gameLabel || gameLabel(batch.batch.game)}`,
       `Generated: ${generated}`,
       `Keys per term: ${batch.batch.quantityPerTerm}`,
       `Total keys: ${batch.total}`,
@@ -573,20 +590,26 @@
     clearError('reseller-error');
     const quantity = Math.min(500, Math.max(1, Number($('#reseller-quantity').value) || 70));
     const label = $('#reseller-label').value.trim();
+    const game = $('#reseller-game').value;
     const btn = $('#reseller-submit');
     btn.disabled = true;
     btn.textContent = 'Generating…';
     try {
       const result = await adminApi('/api/admin/licenses/reseller-batch', {
         method: 'POST',
-        body: { quantity, label },
+        body: { quantity, label, game },
       });
       state.resellerBatch = result;
       const summary = result.groups.map((group) => `${group.productName}: ${group.keys.length}`).join(' · ');
-      $('#reseller-summary').textContent = `${result.total} keys generated (${summary}). TXT downloaded.`;
+      $('#reseller-summary').textContent = `${result.total} ${gameLabel(
+        result.batch.game
+      )} keys generated (${summary}). TXT downloaded.`;
       $('#reseller-result').hidden = false;
       downloadResellerText();
-      window.KET.toast(`${result.total} reseller keys generated and downloaded.`, 'ok');
+      window.KET.toast(
+        `${result.total} ${gameLabel(result.batch.game)} reseller keys generated and downloaded.`,
+        'ok'
+      );
       await loadLicenses();
     } catch (err) {
       if (err.status !== 401) showError('reseller-error', err.message || 'Reseller batch failed.');
@@ -617,7 +640,7 @@
       $('#redeem-key-value').textContent = result.key || '';
       $('#redeem-copy').setAttribute('data-copy', result.key || '');
       const expiry = result.expiresAt ? `expires ${date(result.expiresAt)}` : 'never expires';
-      $('#redeem-meta').textContent = `${result.email} · ${result.productName} · ${
+      $('#redeem-meta').textContent = `${result.email} · ${gameLabel(result.game)} · ${result.productName} · ${
         result.source === 'stock' ? 'from stock' : 'newly generated'
       } · ${expiry} · ${result.stockRemaining} left in stock`;
       window.KET.toast(`Key redeemed for ${result.email}.`, 'ok');
@@ -639,7 +662,7 @@
     fillProductSelect();
     const body = $('#products-body');
     if (!data.products.length) {
-      body.innerHTML = emptyRow(7, 'No products yet.');
+      body.innerHTML = emptyRow(8, 'No products yet.');
       return;
     }
     body.innerHTML = data.products
@@ -647,6 +670,7 @@
         (product) => `
         <tr>
           <td><b>${esc(product.name)}</b><br><span class="dim">${esc(product.slug)}</span></td>
+          <td><span class="pill neutral">${esc(gameLabel(product.game))}</span></td>
           <td class="num">${money(product.priceCents, product.currency)}</td>
           <td>${product.durationDays ? `${product.durationDays} days` : 'Lifetime'}</td>
           <td>${product.badge ? `<span class="pill neutral">${esc(product.badge)}</span>` : '<span class="dim">—</span>'}</td>
@@ -662,6 +686,7 @@
     clearError('product-error');
     $('#product-modal-title').textContent = product ? `Edit ${product.name}` : 'New product';
     $('#product-id').value = product ? product.id : '';
+    $('#product-game').value = product ? product.game || 'cs2' : 'cs2';
     $('#product-name').value = product ? product.name : '';
     $('#product-tagline').value = product ? product.tagline || '' : '';
     $('#product-price').value = product ? (product.priceCents / 100).toFixed(2) : '';
@@ -683,6 +708,7 @@
     const durationRaw = $('#product-duration').value.trim();
     const body = {
       name: $('#product-name').value.trim(),
+      game: $('#product-game').value,
       tagline: $('#product-tagline').value.trim(),
       priceCents: Math.round(Number($('#product-price').value) * 100),
       durationDays: durationRaw ? Number(durationRaw) : null,
@@ -1139,9 +1165,11 @@
 
     $('#license-form').addEventListener('submit', generateLicenses);
     $('#reseller-form').addEventListener('submit', generateResellerBatch);
-    $('#reseller-quantity').addEventListener('input', () => {
-      const btn = $('#reseller-submit');
-      if (btn && !btn.disabled) btn.textContent = resellerButtonLabel();
+    ['#reseller-quantity', '#reseller-game'].forEach((selector) => {
+      $(selector).addEventListener(selector === '#reseller-quantity' ? 'input' : 'change', () => {
+        const btn = $('#reseller-submit');
+        if (btn && !btn.disabled) btn.textContent = resellerButtonLabel();
+      });
     });
     $('#reseller-download').addEventListener('click', downloadResellerText);
     $('#reseller-copy').addEventListener('click', async () => {

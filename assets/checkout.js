@@ -6,6 +6,7 @@
   const payBtn = document.getElementById('pay-btn');
   const payLabel = document.getElementById('pay-label');
   let product = null;
+  let catalog = [];
   let payments = 'stripe';
   let manual = null;
   let payBlocked = false;
@@ -13,9 +14,10 @@
   // The key is minted for one game; the platform is part of the order, not an
   // afterthought. There is deliberately no default: a buyer has to pick the
   // game before the payment step unlocks.
-  const GAMES = ['cs2'];
-  const GAME_LABEL = { cs2: 'Counter-Strike 2' };
+  const GAMES = ['cs2', 'rust'];
+  const GAME_LABEL = { cs2: 'Counter-Strike 2', rust: 'Rust' };
   const requested = String(params.get('game') || '').toLowerCase();
+  const productSlug = String(params.get('product') || '');
   let game = GAMES.includes(requested) ? requested : null;
 
   function paintPlatform() {
@@ -32,16 +34,21 @@
     if (mode) mode.textContent = label;
   }
 
+  function switchGame(next) {
+    game = GAMES.includes(next) ? next : null;
+    paintPlatform();
+    paintProduct();
+    const url = new URL(window.location.href);
+    if (game) url.searchParams.set('game', game);
+    else url.searchParams.delete('game');
+    if (product) url.searchParams.set('product', product.slug);
+    else url.searchParams.delete('product');
+    window.history.replaceState({}, '', url);
+    updatePay();
+  }
+
   document.querySelectorAll('[data-platform]').forEach((button) => {
-    button.addEventListener('click', () => {
-      game = GAMES.includes(button.dataset.platform) ? button.dataset.platform : null;
-      paintPlatform();
-      const url = new URL(window.location.href);
-      if (game) url.searchParams.set('game', game);
-      else url.searchParams.delete('game');
-      window.history.replaceState({}, '', url);
-      updatePay();
-    });
+    button.addEventListener('click', () => switchGame(button.dataset.platform));
   });
 
   function showError(message) {
@@ -57,16 +64,61 @@
   }
 
   // One place decides whether the button is live, so a late payment-mode
-  // response cannot re-enable it before a game is picked.
+  // response cannot re-enable it before a game and plan are available.
   function updatePay() {
     payBtn.disabled = payBlocked || !product || !game;
-    payLabel.textContent = game ? baseLabel() : 'Select a game to continue';
+    if (!game) payLabel.textContent = 'Select a game to continue';
+    else if (!product) payLabel.textContent = 'No plan available';
+    else payLabel.textContent = baseLabel();
   }
 
   function durationLabel(days) {
     if (days === null || days === undefined) return 'Lifetime';
     if (days % 30 === 0) return `${days / 30} month${days > 30 ? 's' : ''}`;
     return `${days} day${days === 1 ? '' : 's'}`;
+  }
+
+  function gameProducts() {
+    if (!game) return [];
+    return catalog.filter((item) => (item.game || 'cs2') === game);
+  }
+
+  function paintProduct() {
+    const name = document.getElementById('summary-name');
+    const tagline = document.getElementById('summary-tagline');
+    const price = document.getElementById('summary-price');
+    const total = document.getElementById('summary-total');
+    const duration = document.getElementById('summary-duration');
+
+    if (!game) {
+      product = null;
+      name.textContent = 'Select a game';
+      tagline.textContent = 'Choose CS2 or Rust to load that game’s plans.';
+      price.textContent = '—';
+      total.textContent = '—';
+      duration.textContent = '—';
+      document.title = 'Checkout — Ketamine.cc';
+      return;
+    }
+
+    const pool = gameProducts();
+    product = pool.find((item) => item.slug === productSlug) || pool[0] || null;
+    if (!product) {
+      name.textContent = 'No plans available';
+      tagline.textContent = `${GAME_LABEL[game]} checkout is not open right now.`;
+      price.textContent = '—';
+      total.textContent = '—';
+      duration.textContent = '—';
+      document.title = `Checkout · ${GAME_LABEL[game]} — Ketamine.cc`;
+      return;
+    }
+
+    name.textContent = product.name;
+    tagline.textContent = product.tagline || '';
+    price.textContent = window.KET.money(product.priceCents, product.currency);
+    total.textContent = window.KET.money(product.priceCents, product.currency);
+    duration.textContent = durationLabel(product.durationDays);
+    document.title = `Checkout · ${product.name} — Ketamine.cc`;
   }
 
   const methodMeta = {
@@ -99,24 +151,9 @@
   }
 
   function render(products, site) {
+    catalog = products;
     payments = site.payments || 'disabled';
     manual = site.manual || null;
-    const slug = params.get('product');
-    product = products.find((p) => p.slug === slug) || products[0];
-
-    if (!product) {
-      showError('No plans are available right now.');
-      payBlocked = true;
-      updatePay();
-      return;
-    }
-
-    document.getElementById('summary-name').textContent = product.name;
-    document.getElementById('summary-tagline').textContent = product.tagline || '';
-    document.getElementById('summary-price').textContent = window.KET.money(product.priceCents, product.currency);
-    document.getElementById('summary-total').textContent = window.KET.money(product.priceCents, product.currency);
-    document.getElementById('summary-duration').textContent = durationLabel(product.durationDays);
-    document.title = `Checkout · ${product.name} — Ketamine.cc`;
 
     if (site.supportEmail) {
       document.querySelectorAll('[data-support-email]').forEach((el) => {
@@ -146,6 +183,7 @@
     if (params.get('canceled') === '1') document.getElementById('cancel-banner').hidden = false;
 
     paintPlatform();
+    paintProduct();
     updatePay();
   }
 

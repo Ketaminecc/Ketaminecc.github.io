@@ -29,6 +29,7 @@ const {
 const { refundPaymentIntent, stripeConfigured, stripeSource, webhookSecret, resetStripeClient, verifyStripeKey } = require('./stripe');
 const { sendTestLog, getWebhookUrl, isValidWebhook } = require('./discord');
 const { publicPaymentMode } = require('./payments');
+const games = require('./games');
 const licensing = require('./licensing');
 
 const router = express.Router();
@@ -108,6 +109,7 @@ function orderSummary(row) {
     email: row.customer_email,
     userId: row.user_id,
     product: row.product_name,
+    game: row.game || 'cs2',
     amountCents: row.amount_cents,
     currency: row.currency,
     createdAt: row.created_at,
@@ -126,15 +128,18 @@ function orderSummary(row) {
 router.get('/orders', (req, res) => {
   const q = String(req.query.q || '').trim();
   const status = String(req.query.status || '').trim();
+  const game = String(req.query.game || '').trim().toLowerCase();
+  if (game && !games.isGame(game)) return res.status(400).json({ error: 'Unknown game.' });
   const like = `%${q}%`;
   const rows = db
     .prepare(
       `SELECT * FROM orders
        WHERE (number LIKE ? OR customer_email LIKE ? OR product_name LIKE ?)
          AND (? = '' OR status = ?)
+         AND (? = '' OR COALESCE(game, 'cs2') = ?)
        ORDER BY created_at DESC LIMIT 300`
     )
-    .all(like, like, like, status, status);
+    .all(like, like, like, status, status, game, game);
   res.json({ orders: rows.map(orderSummary) });
 });
 
@@ -233,6 +238,8 @@ router.post('/orders/:number/revoke', (req, res) => {
 
 router.get('/licenses', (req, res) => {
   const q = String(req.query.q || '').trim();
+  const game = String(req.query.game || '').trim().toLowerCase();
+  if (game && !games.isGame(game)) return res.status(400).json({ error: 'Unknown game.' });
   const like = `%${q}%`;
   const hashed = q.length >= 8 ? licenseHash(q) : '___none___';
   const rows = db
@@ -243,27 +250,28 @@ router.get('/licenses', (req, res) => {
        LEFT JOIN users u ON u.id = l.user_id
        LEFT JOIN orders o ON o.id = l.order_id
        WHERE (l.key_preview LIKE ? OR COALESCE(l.email, u.email) LIKE ? OR o.number LIKE ? OR l.key_hash = ?)
+         AND (? = '' OR COALESCE(l.game, 'cs2') = ?)
        ORDER BY l.issued_at DESC LIMIT 300`
     )
-    .all(like, like, like, hashed);
+    .all(like, like, like, hashed, game, game);
   const stock = db
     .prepare(
-      `SELECT l.product_id AS productId, COALESCE(p.name, 'Unknown') AS productName, COUNT(*) AS count
+      `SELECT l.game AS game, l.product_id AS productId, COALESCE(p.name, 'Unknown') AS productName, COUNT(*) AS count
        FROM licenses l
        LEFT JOIN products p ON p.id = l.product_id
        WHERE l.status = 'stock'
-       GROUP BY l.product_id
-       ORDER BY count DESC`
+       GROUP BY l.product_id, l.game
+       ORDER BY l.game, count DESC`
     )
     .all();
   const reseller = db
     .prepare(
-      `SELECT l.product_id AS productId, COALESCE(p.name, 'Unknown') AS productName, COUNT(*) AS count
+      `SELECT l.game AS game, l.product_id AS productId, COALESCE(p.name, 'Unknown') AS productName, COUNT(*) AS count
        FROM licenses l
        LEFT JOIN products p ON p.id = l.product_id
        WHERE l.status = 'reseller'
-       GROUP BY l.product_id
-       ORDER BY count DESC`
+       GROUP BY l.product_id, l.game
+       ORDER BY l.game, count DESC`
     )
     .all();
   res.json({ licenses: rows.map(serializeLicenseAdmin), stock, reseller });
@@ -299,8 +307,14 @@ router.post('/licenses/generate', (req, res) => {
     .prepare("SELECT COUNT(*) AS c FROM licenses WHERE product_id = ? AND status = 'stock'")
     .get(product.id).c;
 
-  audit('admin', 'license.restock', product.slug, { quantity, durationDays, stockCount });
-  res.status(201).json({ keys: created, product: product.name, durationDays, stockCount });
+  audit('admin', 'license.restock', product.slug, { quantity, durationDays, game: product.game || 'cs2', stockCount });
+  res.status(201).json({
+    keys: created,
+    product: product.name,
+    game: product.game || 'cs2',
+    durationDays,
+    stockCount,
+  });
 });
 
 /* Reseller bundles are minted into their own pool so normal storefront
@@ -309,9 +323,13 @@ router.post('/licenses/generate', (req, res) => {
 router.post('/licenses/reseller-batch', (req, res) => {
   const quantity = Math.min(500, Math.max(1, Number(req.body?.quantity) || 70));
   const label = String(req.body?.label || '').trim().slice(0, 80);
-  const products = listProducts().filter((product) => product.active);
+  const game = String(req.body?.game || 'cs2').trim().toLowerCase();
+  if (!games.isGame(game)) return res.status(400).json({ error: 'Unknown game.' });
+  const products = listProducts().filter(
+    (product) => product.active && (product.game || 'cs2') === game
+  );
   if (!products.length) {
-    return res.status(409).json({ error: 'No active products to generate.' });
+    return res.status(409).json({ error: `No active ${games.gameLabel(game)} products to generate.` });
   }
 
   const createdAt = Date.now();
@@ -333,12 +351,14 @@ router.post('/licenses/reseller-batch', (req, res) => {
           durationDays: product.durationDays,
           note,
           status: 'reseller',
+          game,
         });
         keys.push({ id: license.id, key, preview: license.key_preview });
       }
       groups.push({
         productId: product.id,
         productName: product.name,
+        game: product.game || game,
         slug: product.slug,
         durationDays: product.durationDays,
         keys,
@@ -358,22 +378,31 @@ router.post('/licenses/reseller-batch', (req, res) => {
 
   const resellerStock = db
     .prepare(
-      `SELECT product_id AS productId, COUNT(*) AS count
+      `SELECT game, product_id AS productId, COUNT(*) AS count
        FROM licenses
        WHERE status = 'reseller'
-       GROUP BY product_id`
+       GROUP BY product_id, game
+       ORDER BY game`
     )
     .all();
 
   audit('admin', 'license.reseller_batch', batchId, {
     quantity,
     total,
+    game,
     products: groups.map((group) => group.slug),
     label: label || null,
   });
   return res.status(201).json({
     ok: true,
-    batch: { id: batchId, label: label || null, createdAt, quantityPerTerm: quantity },
+    batch: {
+      id: batchId,
+      label: label || null,
+      game,
+      gameLabel: games.gameLabel(game),
+      createdAt,
+      quantityPerTerm: quantity,
+    },
     total,
     groups,
     resellerStock,
@@ -409,12 +438,13 @@ router.post('/licenses/redeem', (req, res) => {
   }
 
   const note = String(req.body?.note || '').slice(0, 300) || null;
+  const targetGame = games.normalizeGame(product.game);
   const now = Date.now();
   let row = db
     .prepare(
-      "SELECT * FROM licenses WHERE product_id = ? AND status = 'stock' ORDER BY issued_at ASC LIMIT 1"
+      "SELECT * FROM licenses WHERE product_id = ? AND game = ? AND status = 'stock' ORDER BY issued_at ASC LIMIT 1"
     )
-    .get(product.id);
+    .get(product.id, targetGame);
   let source = 'stock';
   let key = null;
 
@@ -428,10 +458,10 @@ router.post('/licenses/redeem', (req, res) => {
       .prepare(
         `UPDATE licenses
             SET status = 'active', email = ?, user_id = ?, issued_at = ?, expires_at = ?,
-                duration_days = ?, note = COALESCE(?, note)
-          WHERE id = ? AND status = 'stock'`
+                duration_days = ?, game = ?, note = COALESCE(?, note)
+          WHERE id = ? AND status = 'stock' AND game = ?`
       )
-      .run(email, user?.id || null, now, expiresAt, days ?? null, note, row.id);
+      .run(email, user?.id || null, now, expiresAt, days ?? null, targetGame, note, row.id, targetGame);
     if (!result.changes) {
       return res.status(409).json({ error: 'That stock key was just taken. Try again.' });
     }
@@ -464,6 +494,7 @@ router.post('/licenses/redeem', (req, res) => {
   audit('admin', 'license.redeem', row.key_preview, {
     email,
     product: product.slug,
+    game: targetGame,
     source,
     licenseId: row.id,
   });
@@ -478,6 +509,7 @@ router.post('/licenses/redeem', (req, res) => {
     licenseId: row.id,
     email,
     productName: row.product_name || product.name,
+    game: targetGame,
     durationDays: row.duration_days ?? null,
     expiresAt: row.expires_at,
     issuedAt: row.issued_at,
@@ -614,6 +646,16 @@ router.get('/products', (_req, res) => {
 function productInput(body, existing) {
   const name = String(body?.name ?? existing?.name ?? '').trim().slice(0, 80);
   if (!name) return { error: 'Name is required.' };
+  const game = String(body?.game ?? existing?.game ?? 'cs2').trim().toLowerCase();
+  if (!games.isGame(game)) return { error: 'Choose a valid game.' };
+  if (existing && games.normalizeGame(existing.game) !== game) {
+    const used =
+      db.prepare('SELECT COUNT(*) AS c FROM licenses WHERE product_id = ?').get(existing.id).c +
+      db.prepare('SELECT COUNT(*) AS c FROM orders WHERE product_id = ?').get(existing.id).c;
+    if (used) {
+      return { error: 'The game cannot change after this product has orders or keys.' };
+    }
+  }
   const priceCents = Math.round(Number(body?.priceCents ?? existing?.priceCents ?? 0));
   if (!Number.isFinite(priceCents) || priceCents < 50 || priceCents > 100_000) {
     return { error: 'Price must be between $0.50 and $1,000.00.' };
@@ -635,6 +677,7 @@ function productInput(body, existing) {
   return {
     value: {
       name,
+      game,
       tagline: String(body?.tagline ?? existing?.tagline ?? '').slice(0, 120),
       description: String(body?.description ?? existing?.description ?? '').slice(0, 1000),
       priceCents,
@@ -663,10 +706,11 @@ router.post('/products', (req, res) => {
   while (db.prepare('SELECT 1 AS hit FROM products WHERE slug = ?').get(slug)) slug = `${baseSlug}-${n++}`;
   const id = `prd_${require('crypto').randomBytes(6).toString('hex')}`;
   db.prepare(
-    `INSERT INTO products (id, slug, name, tagline, description, price_cents, currency, duration_days, features, badge, note, sort, active, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO products (id, game, slug, name, tagline, description, price_cents, currency, duration_days, features, badge, note, sort, active, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
+    v.game,
     slug,
     v.name,
     v.tagline,
@@ -681,7 +725,7 @@ router.post('/products', (req, res) => {
     v.active ? 1 : 0,
     Date.now()
   );
-  audit('admin', 'product.create', slug, { name: v.name, priceCents: v.priceCents });
+  audit('admin', 'product.create', slug, { name: v.name, game: v.game, priceCents: v.priceCents });
   res.status(201).json({ product: getProduct(id) });
 });
 
@@ -692,10 +736,11 @@ router.put('/products/:id', (req, res) => {
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   const v = parsed.value;
   db.prepare(
-    `UPDATE products SET name = ?, tagline = ?, description = ?, price_cents = ?, currency = ?, duration_days = ?,
+    `UPDATE products SET name = ?, game = ?, tagline = ?, description = ?, price_cents = ?, currency = ?, duration_days = ?,
      features = ?, badge = ?, note = ?, sort = ?, active = ?, updated_at = ? WHERE id = ?`
   ).run(
     v.name,
+    v.game,
     v.tagline,
     v.description,
     v.priceCents,
@@ -709,7 +754,12 @@ router.put('/products/:id', (req, res) => {
     Date.now(),
     existing.id
   );
-  audit('admin', 'product.update', existing.slug, { name: v.name, priceCents: v.priceCents, active: v.active });
+  audit('admin', 'product.update', existing.slug, {
+    name: v.name,
+    game: v.game,
+    priceCents: v.priceCents,
+    active: v.active,
+  });
   res.json({ product: getProduct(existing.id) });
 });
 
@@ -1048,6 +1098,7 @@ router.post('/reveal', (req, res) => {
   res.json({
     purchaseId: order.number,
     product: order.product_name,
+    game: order.game || 'cs2',
     amountCents: order.amount_cents,
     currency: order.currency,
     customerEmail: order.customer_email,

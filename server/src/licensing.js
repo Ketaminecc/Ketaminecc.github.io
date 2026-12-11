@@ -22,6 +22,7 @@ const {
   rateLimit,
 } = require('./security');
 const { licenseStatus } = require('./orders');
+const games = require('./games');
 
 const router = express.Router();
 
@@ -137,6 +138,17 @@ router.post(
           error: 'Hardware ID could not be read on this machine.',
         });
       }
+      const requestedGame = String(req.body?.game || '').trim().toLowerCase();
+      if (requestedGame && !games.isGame(requestedGame)) {
+        return res.status(400).json({
+          ok: false,
+          status: 'invalid_game',
+          error: 'Unknown game.',
+        });
+      }
+      // CS2 clients predate the game field and omit it; the Rust client sends
+      // game=rust explicitly. Missing therefore means cs2.
+      const expectedGame = requestedGame || 'cs2';
       if (req.ip && isBlacklisted('ip', req.ip)) {
         return res.status(403).json({
           ok: false,
@@ -186,20 +198,22 @@ router.post(
         });
       }
 
-      // A key belongs to the game it was sold for. The desktop loader is the
-      // CS2 product, so a Roblox key has to fail here - before any hardware
-      // binding exists - instead of activating on the wrong client.
-      const game = String(row.game || 'cs2').trim().toLowerCase();
-      if (game !== 'cs2') {
-        audit(`gate:${email}`, 'license.wrong_product', row.id, { game, ip: req.ip });
+      // A key belongs to the game it was sold for. Reject it before any
+      // hardware binding exists so a Rust key can never activate the CS2
+      // loader, or a CS2 key the Rust loader.
+      const licenseGame = games.normalizeGame(row.game);
+      if (licenseGame !== expectedGame) {
+        audit(`gate:${email}`, 'license.wrong_product', row.id, {
+          game: licenseGame,
+          requestedGame: expectedGame,
+          ip: req.ip,
+        });
         return res.status(403).json({
           ok: false,
           status: 'wrong_product',
-          game,
-          error:
-            game === 'roblox'
-              ? 'This key is a Roblox license. This loader only accepts CS2 licenses.'
-              : `This key is for ${game}, not CS2.`,
+          game: licenseGame,
+          requestedGame: expectedGame,
+          error: `This key is for ${games.gameLabel(licenseGame)}, not ${games.gameLabel(expectedGame)}.`,
         });
       }
 
@@ -266,7 +280,7 @@ router.post(
         token,
         expiresAt: tokenExpiry,
         email,
-        game,
+        game: licenseGame,
         product: row.product_name || null,
         keyPreview: row.key_preview,
         hwidPreview: binding?.hwid_preview || preview,
@@ -293,6 +307,11 @@ router.post(
     if (!payload) {
       return res.status(401).json({ ok: false, status: 'unauthorized', error: 'Session expired.' });
     }
+    const requestedGame = String(req.body?.game || '').trim().toLowerCase();
+    if (requestedGame && !games.isGame(requestedGame)) {
+      return res.status(400).json({ ok: false, status: 'invalid_game', error: 'Unknown game.' });
+    }
+    const expectedGame = requestedGame || 'cs2';
     const hwid = String(req.body?.hwid || '').trim().toLowerCase();
     if (payload.hw !== hwid) {
       return res.status(403).json({ ok: false, status: 'hwid_mismatch', error: 'Hardware changed.' });
@@ -308,12 +327,15 @@ router.post(
     if (status !== 'active') {
       return res.status(403).json({ ok: false, status, error: statusError(status) });
     }
-    // Re-check the platform on every heartbeat: an admin can retag a key.
-    if (String(row.game || 'cs2').trim().toLowerCase() !== 'cs2') {
+    // Re-check the game on every heartbeat: an admin can retag a key.
+    const licenseGame = games.normalizeGame(row.game);
+    if (licenseGame !== expectedGame) {
       return res.status(403).json({
         ok: false,
         status: 'wrong_product',
-        error: 'This key is not a CS2 license.',
+        game: licenseGame,
+        requestedGame: expectedGame,
+        error: `This key is for ${games.gameLabel(licenseGame)}, not ${games.gameLabel(expectedGame)}.`,
       });
     }
     db.prepare('UPDATE license_bindings SET last_seen_at = ? WHERE license_id = ?').run(
@@ -326,7 +348,7 @@ router.post(
       expiresAt: payload.exp,
       licenseExpiresAt: row.expires_at,
       product: row.product_name || null,
-      game: 'cs2',
+      game: licenseGame,
     });
   }
 );

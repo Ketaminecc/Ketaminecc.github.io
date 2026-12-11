@@ -7,6 +7,8 @@
 
   const FALLBACK_PRODUCTS = [
     {
+      id: 'prd_weekly',
+      game: 'cs2',
       slug: 'weekly',
       name: 'Weekly License',
       tagline: 'Short cycle access, delivered instantly.',
@@ -17,6 +19,8 @@
       features: ['Full access to core features', 'Instant encrypted key delivery', 'Standard support channel'],
     },
     {
+      id: 'prd_monthly',
+      game: 'cs2',
       slug: 'monthly',
       name: 'Monthly License',
       tagline: 'The working plan for daily use.',
@@ -32,6 +36,8 @@
       ],
     },
     {
+      id: 'prd_lifetime',
+      game: 'cs2',
       slug: 'lifetime',
       name: 'Lifetime License',
       tagline: 'One payment. Permanent access.',
@@ -41,6 +47,52 @@
       badge: 'BEST VALUE',
       features: [
         'Full access to core features',
+        'All future updates included',
+        '1-on-1 private developer line',
+        'Direct help & priority fixes',
+      ],
+    },
+    {
+      id: 'prd_rust_weekly',
+      game: 'rust',
+      slug: 'rust-weekly',
+      name: 'Rust Weekly License',
+      tagline: 'Short cycle access to the Rust external.',
+      priceCents: 599,
+      currency: 'usd',
+      durationDays: 7,
+      badge: 'STARTER',
+      features: ['Full access to the Rust external', 'Instant encrypted key delivery', 'Standard support channel'],
+    },
+    {
+      id: 'prd_rust_monthly',
+      game: 'rust',
+      slug: 'rust-monthly',
+      name: 'Rust Monthly License',
+      tagline: 'The working plan for daily Rust use.',
+      priceCents: 1599,
+      currency: 'usd',
+      durationDays: 30,
+      badge: 'MOST POPULAR',
+      features: [
+        'Full access to the Rust external',
+        'Instant encrypted key delivery',
+        'Priority support channel',
+        'Free minor updates',
+      ],
+    },
+    {
+      id: 'prd_rust_lifetime',
+      game: 'rust',
+      slug: 'rust-lifetime',
+      name: 'Rust Lifetime License',
+      tagline: 'One payment. Permanent Rust access.',
+      priceCents: 3000,
+      currency: 'usd',
+      durationDays: null,
+      badge: 'BEST VALUE',
+      features: [
+        'Full access to the Rust external',
         'All future updates included',
         '1-on-1 private developer line',
         'Direct help & priority fixes',
@@ -82,6 +134,22 @@
     document.querySelectorAll('[data-from-price]').forEach((el) => {
       el.textContent = priceLabel;
     });
+
+    // Library cards can ask for their own game's starting price, so a future
+    // price change on one title does not leak onto the other card.
+    document.querySelectorAll('[data-game-price]').forEach((el) => {
+      const game = el.dataset.gamePrice;
+      const gameProducts = products.filter((product) => (product.game || 'cs2') === game);
+      const gamePriced = gameProducts.filter((product) => Number.isFinite(product.priceCents));
+      const fallbackPriced = FALLBACK_PRODUCTS.filter(
+        (product) => product.game === game && Number.isFinite(product.priceCents)
+      );
+      const pool = gamePriced.length ? gamePriced : fallbackPriced;
+      if (!pool.length) return;
+      const gameMin = Math.min(...pool.map((product) => product.priceCents));
+      el.textContent = KET.money(gameMin, pool[0].currency || 'usd');
+    });
+
     document.querySelectorAll('[data-plan-count]').forEach((el) => {
       el.textContent = String(products.length);
     });
@@ -95,9 +163,11 @@
     });
   }
 
-  KET.loadCatalog = async function loadCatalog() {
+  KET.loadCatalog = async function loadCatalog(options = {}) {
+    const wanted = String(options.game || '').trim().toLowerCase();
+    const catalogPath = wanted ? `/api/products?game=${encodeURIComponent(wanted)}` : '/api/products';
     const [productsResult, siteResult] = await Promise.allSettled([
-      KET.api('/api/products'),
+      KET.api(catalogPath),
       KET.api('/api/site'),
     ]);
 
@@ -108,12 +178,18 @@
       Array.isArray(productsResult.value.products)
     ) {
       products = productsResult.value.products;
+      // A stale API that predates game scoping can ignore ?game= and return
+      // every product. Filter here too so a page can never show another
+      // game's plans.
+      if (wanted) products = products.filter((product) => (product.game || 'cs2') === wanted);
     } else {
       console.warn(
         'Product API unavailable — showing the static catalog.',
         productsResult.status === 'rejected' ? productsResult.reason : productsResult.value
       );
-      products = FALLBACK_PRODUCTS;
+      products = wanted
+        ? FALLBACK_PRODUCTS.filter((product) => product.game === wanted)
+        : FALLBACK_PRODUCTS;
     }
 
     const site = siteResult.status === 'fulfilled' && siteResult.value ? siteResult.value : {};
