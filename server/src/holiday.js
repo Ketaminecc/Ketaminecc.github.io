@@ -22,7 +22,8 @@ const ADVENT_START = Date.UTC(2026, 11, 1, 0, 0, 0); // Dec 1 2026 00:00 UTC
 const ADVENT_END = Date.UTC(2026, 11, 26, 0, 0, 0); // Dec 26 2026 00:00 UTC
 const ADVENT_LAST_DAY = 25;
 
-const COUPON_EXPIRY = Date.UTC(2027, 0, 31, 23, 59, 59); // Jan 31 2027
+// Coupons are deliberately short-lived so a prize cannot be banked for weeks.
+const COUPON_TTL = 7 * DAY;
 const COUPON_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const PRIZE_ROWS = [
@@ -325,12 +326,15 @@ function findCoupon(code) {
   return db.prepare('SELECT * FROM coupons WHERE code = ?').get(normalized) || null;
 }
 
-function serializeCoupon(row) {
+function serializeCoupon(row, now = Date.now()) {
   if (!row) return null;
   const label =
     row.kind === 'fixed'
       ? `${formatCents(row.value)} off`
       : `${Number(row.value) || 0}% off`;
+  const expired = Boolean(row.expires_at && row.expires_at <= now);
+  const used = Number(row.uses) >= Number(row.max_uses);
+  const available = Boolean(row.active) && !expired && !used;
   return {
     code: row.code,
     kind: row.kind,
@@ -338,13 +342,16 @@ function serializeCoupon(row) {
     label,
     minSubtotalCents: row.min_subtotal_cents,
     expiresAt: row.expires_at,
+    expired,
+    used,
+    available,
     uses: row.uses,
     maxUses: row.max_uses,
     active: Boolean(row.active),
   };
 }
 
-function createCoupon({ userId = null, kind, value, minSubtotalCents = 0, maxUses = 1, expiresAt = COUPON_EXPIRY, note = null }) {
+function createCoupon({ userId = null, kind, value, minSubtotalCents = 0, maxUses = 1, expiresAt = Date.now() + COUPON_TTL, note = null }) {
   const normalizedKind = kind === 'fixed' ? 'fixed' : 'percent';
   const normalizedValue =
     normalizedKind === 'fixed'
@@ -382,7 +389,7 @@ function couponDiscountCents(coupon, subtotalCents) {
 function couponProblem(coupon, user, subtotalCents, now = Date.now()) {
   if (!coupon) return 'That coupon code was not found.';
   if (!coupon.active) return 'That coupon is no longer active.';
-  if (coupon.expires_at && coupon.expires_at < now) return 'That coupon has expired.';
+  if (coupon.expires_at && coupon.expires_at <= now) return 'That coupon has expired.';
   if (coupon.user_id && coupon.user_id !== user.id) return 'That coupon belongs to another account.';
   if (coupon.uses >= coupon.max_uses) return 'That coupon has already been used.';
   if (cents(subtotalCents) < cents(coupon.min_subtotal_cents)) {
@@ -507,9 +514,9 @@ function adventInfo(now = Date.now()) {
     today: utcDateKey(now),
     nextClaimAt: active && currentDay < ADVENT_LAST_DAY ? nextUtcMidnight(now) : null,
     prizeTypes: [
-      { type: 'cash', label: 'Cash', hint: '$1–$10 sent after you submit payout details' },
+      { type: 'cash', label: 'Cash', hint: '$1–$10 sent manually, or convert it to store credit' },
       { type: 'balance', label: 'Store balance', hint: '$1–$10 added instantly at checkout' },
-      { type: 'coupon', label: 'Coupon', hint: '10–20% off or $5 off a future order' },
+      { type: 'coupon', label: 'Coupon', hint: '10–20% off or $5 off — expires 7 days after you claim it' },
       { type: 'license_time', label: 'License time', hint: '1–7 days added to every active license' },
       { type: 'license', label: 'Free license', hint: 'A weekly or monthly CS2/Rust key' },
       { type: 'coal', label: 'Coal', hint: 'The elves have a sense of humour' },
@@ -566,13 +573,15 @@ function choosePrize(userId, now = Date.now()) {
 
   if (type === 'coupon') {
     const coupon = pickCouponValue();
+    const expiresAt = now + COUPON_TTL;
     const label = coupon.kind === 'fixed' ? `${formatCents(coupon.value)} off` : `${coupon.value}% off`;
     return {
       type,
       kind: coupon.kind,
       value: coupon.value,
+      expiresAt,
       label: `${label} coupon`,
-      detail: `A one-time coupon, valid through ${new Date(COUPON_EXPIRY).toUTCString()}.`,
+      detail: `A one-time coupon, expires ${new Date(expiresAt).toUTCString()}. Use it within 7 days.`,
     };
   }
 
@@ -632,11 +641,14 @@ function serializeCash(row) {
     requestedAt: row.requested_at,
     paidAt: row.paid_at,
     paidRef: row.paid_ref,
+    creditedAt: row.credited_at,
     createdAt: row.created_at,
     instructions:
       row.status === 'pending' || row.status === 'requested'
-        ? 'Submit payout details below. The owner sends cash prizes manually after the holiday rush.'
-        : null,
+        ? 'Submit payout details below, or convert the full amount to store credit instantly.'
+        : row.status === 'credited'
+          ? 'This prize was converted to store credit.'
+          : null,
   };
 }
 
@@ -744,6 +756,7 @@ function fulfillPrize(user, prize, claimId, day, now) {
       userId: user.id,
       kind: prize.kind,
       value: prize.value,
+      expiresAt: prize.expiresAt || now + COUPON_TTL,
       note: `Advent day ${day}`,
     });
     return { status: 'fulfilled', couponCode: coupon.code };
@@ -923,6 +936,66 @@ function submitCashPayout(userId, cashId, { method, handle } = {}) {
   return serializeCash(db.prepare('SELECT * FROM advent_cash_prizes WHERE id = ?').get(cash.id));
 }
 
+function convertCashToCredit(userId, cashId, { now = Date.now() } = {}) {
+  const uid = String(userId);
+  const id = String(cashId);
+  let cash;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    cash = db
+      .prepare('SELECT * FROM advent_cash_prizes WHERE id = ? AND user_id = ?')
+      .get(id, uid);
+    if (!cash) throw makeError('Cash prize not found.', 404);
+    if (cash.status === 'credited') {
+      db.exec('COMMIT');
+      return { prize: serializeCash(cash), balance: getBalance(uid), already: true };
+    }
+    if (!['pending', 'requested'].includes(cash.status)) {
+      throw makeError('This cash prize can no longer be converted.', 409, 'CASH_CLOSED');
+    }
+
+    creditBalanceUnsafe(uid, cash.amount_cents, 'advent-cash-credit', {
+      cashId: id,
+      claimId: cash.claim_id,
+    });
+    const result = db
+      .prepare(
+        `UPDATE advent_cash_prizes
+            SET status = 'credited', credited_at = ?, meta = ?
+          WHERE id = ? AND status IN ('pending', 'requested')`
+      )
+      .run(
+        now,
+        JSON.stringify({
+          ...(safeJson(cash.meta) || {}),
+          convertedAt: now,
+          creditedCents: cash.amount_cents,
+        }),
+        id
+      );
+    if (!result.changes) {
+      throw makeError('This cash prize changed. Refresh and try again.', 409, 'CASH_CHANGED');
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      /* already rolled back */
+    }
+    throw error;
+  }
+
+  audit(`user:${uid}`, 'advent.cash_credited', id, {
+    amount: cash.amount_cents,
+    claimId: cash.claim_id,
+  });
+  return {
+    prize: serializeCash(db.prepare('SELECT * FROM advent_cash_prizes WHERE id = ?').get(id)),
+    balance: getBalance(uid),
+  };
+}
+
 function listUserCashPrizes(userId) {
   return db
     .prepare('SELECT * FROM advent_cash_prizes WHERE user_id = ? ORDER BY created_at DESC LIMIT 50')
@@ -970,6 +1043,7 @@ function markCashPaid(id, reference, actor = 'admin') {
   if (!cash) throw makeError('Cash prize not found.', 404);
   if (cash.status === 'paid') return serializeCash(cash);
   if (cash.status === 'rejected') throw makeError('This prize was rejected.', 409);
+  if (cash.status === 'credited') throw makeError('This prize was already converted to store credit.', 409);
   const paidAt = Date.now();
   db.prepare(
     `UPDATE advent_cash_prizes
@@ -988,6 +1062,7 @@ function rejectCash(id, reason, actor = 'admin') {
   const cash = db.prepare('SELECT * FROM advent_cash_prizes WHERE id = ?').get(String(id));
   if (!cash) throw makeError('Cash prize not found.', 404);
   if (cash.status === 'paid') throw makeError('This prize is already paid.', 409);
+  if (cash.status === 'credited') throw makeError('This prize is already store credit.', 409);
   db.prepare(
     `UPDATE advent_cash_prizes
         SET status = 'rejected', paid_ref = ?
@@ -1012,6 +1087,13 @@ function adminOverview() {
       `SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS count
          FROM advent_cash_prizes
         WHERE status = 'paid'`
+    )
+    .get();
+  const cashCredited = db
+    .prepare(
+      `SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS count
+         FROM advent_cash_prizes
+        WHERE status = 'credited'`
     )
     .get();
   const coupons = db
@@ -1041,6 +1123,8 @@ function adminOverview() {
       cashPendingCount: cashPending.count,
       cashPaidCents: cashPaid.total,
       cashPaidCount: cashPaid.count,
+      cashCreditedCents: cashCredited.total,
+      cashCreditedCount: cashCredited.count,
       couponsIssued: coupons.issued,
       couponsUsed: coupons.used,
       balanceOutstandingCents: balance.total,
@@ -1103,6 +1187,7 @@ module.exports = {
   ADVENT_START,
   ADVENT_END,
   ADVENT_LAST_DAY,
+  COUPON_TTL,
   saleInfo,
   salePriceCents,
   decorateProduct,
@@ -1132,6 +1217,7 @@ module.exports = {
   serializeClaim,
   serializeCash,
   submitCashPayout,
+  convertCashToCredit,
   listUserCashPrizes,
   listCashPrizes,
   markCashPaid,

@@ -246,6 +246,39 @@ svg {
   gap: 0.45rem;
 }
 
+.store-credit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 34px;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid rgba(70, 211, 154, 0.32);
+  border-radius: 5px;
+  background: var(--ok-ghost);
+  color: var(--ok);
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.store-credit-chip b {
+  color: var(--text);
+  font-size: 0.68rem;
+}
+
+.store-credit-chip:hover {
+  border-color: rgba(70, 211, 154, 0.65);
+  color: var(--ok);
+}
+
+@media (max-width: 1080px) {
+  .store-credit-chip span {
+    display: none;
+  }
+}
+
 .nav-toggle {
   width: 38px;
   height: 38px;

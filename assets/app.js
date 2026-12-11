@@ -253,6 +253,41 @@
     return data;
   };
 
+  async function initStoreCredit(user) {
+    if (!user || document.getElementById('admin-shell')) return;
+    const actions = document.querySelector('.site-header .header-actions, .app-topbar .header-actions');
+    if (!actions) return;
+
+    let chip = document.getElementById('store-credit-chip');
+    if (!chip) {
+      chip = document.createElement('a');
+      chip.id = 'store-credit-chip';
+      chip.className = 'store-credit-chip';
+      chip.href = '/game.html';
+      chip.setAttribute('aria-label', 'Store credit — open the store');
+      chip.innerHTML = '<span>Store credit</span><b>—</b>';
+      actions.insertBefore(chip, actions.firstChild);
+    }
+
+    try {
+      const data = await KET.api('/api/balance');
+      const balance = data?.balance;
+      const availableCents = Number(balance?.availableCents) || 0;
+      if (!availableCents) {
+        chip.hidden = true;
+        return;
+      }
+      chip.hidden = false;
+      chip.querySelector('b').textContent = KET.money(availableCents);
+      chip.title =
+        Number(balance.pendingCents) > 0
+          ? `${KET.money(balance.balanceCents)} posted · ${KET.money(balance.pendingCents)} on hold`
+          : `${KET.money(balance.balanceCents)} store credit`;
+    } catch {
+      chip.hidden = true;
+    }
+  }
+
   KET.refreshAuth = async function refreshAuth() {
     const data = await KET.me();
     const user = data.user;
@@ -268,6 +303,7 @@
     document.querySelectorAll('[data-user-email]').forEach((el) => {
       el.textContent = user ? user.email : '';
     });
+    initStoreCredit(user);
     return user;
   };
 

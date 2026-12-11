@@ -870,13 +870,16 @@
 
   // ── Holiday ───────────────────────────────────────────────────────────
 
-  const cashPill = (status) =>
-    pill(status, {
+  const cashPill = (status) => {
+    const label = status === 'credited' ? 'store credit' : status;
+    return pill(label, {
       paid: 'ok',
+      'store credit': 'ok',
       requested: 'warn',
       pending: 'warn',
       rejected: 'bad',
     });
+  };
 
   function renderHolidayCash(prizes) {
     const status = $('#holiday-cash-status').value || 'all';
@@ -891,11 +894,15 @@
         const actions = ['pending', 'requested'].includes(prize.status)
           ? `<button class="btn btn-subtle btn-small" type="button" data-cash-paid="${esc(prize.id)}">Mark paid</button>
              <button class="btn btn-danger btn-small" type="button" data-cash-reject="${esc(prize.id)}">Reject</button>`
-          : `<span class="dim">${esc(prize.paidRef || '—')}</span>`;
+          : prize.status === 'credited'
+            ? '<span class="dim">Converted to store credit</span>'
+            : `<span class="dim">${esc(prize.paidRef || '—')}</span>`;
         const payout =
           prize.status === 'pending'
             ? 'Awaiting details'
-            : [prize.method, prize.handle].filter(Boolean).join(' · ') || '—';
+            : prize.status === 'credited'
+              ? 'Store credit'
+              : [prize.method, prize.handle].filter(Boolean).join(' · ') || '—';
         return `
         <tr>
           <td class="num">${prize.doorDay ? `Day ${esc(prize.doorDay)}` : '—'}</td>
@@ -917,16 +924,25 @@
       return;
     }
     body.innerHTML = claims
-      .map(
-        (claim) => `
+      .map((claim) => {
+        const cashStatus = claim.cash?.status;
+        const status =
+          cashStatus === 'credited'
+            ? '<span class="pill ok">Store credit</span>'
+            : cashStatus === 'paid'
+              ? '<span class="pill ok">Cash paid</span>'
+              : claim.status === 'pending_cash'
+                ? '<span class="pill warn">Cash pending</span>'
+                : '<span class="pill ok">Delivered</span>';
+        return `
         <tr>
           <td class="num">Day ${esc(claim.day)}</td>
           <td>${esc(claim.userEmail || '—')}</td>
           <td>${esc(claim.prizeLabel)}</td>
-          <td>${claim.status === 'pending_cash' ? '<span class="pill warn">Cash pending</span>' : '<span class="pill ok">Delivered</span>'}</td>
+          <td>${status}</td>
           <td class="dim">${date(claim.createdAt, true)}</td>
-        </tr>`
-      )
+        </tr>`;
+      })
       .join('');
   }
 
@@ -940,7 +956,8 @@
       ['Balance outstanding', money(s.balanceOutstandingCents), 'unspent store credit'],
       ['Cash pending', money(s.cashPendingCents), `${s.cashPendingCount} prize(s)`],
       ['Cash paid', money(s.cashPaidCents), `${s.cashPaidCount} prize(s)`],
-      ['Coupons', `${s.couponsIssued} / ${s.couponsUsed}`, 'issued / used'],
+      ['Converted to credit', money(s.cashCreditedCents), `${s.cashCreditedCount} prize(s)`],
+      ['Coupons', `${s.couponsIssued} / ${s.couponsUsed}`, 'issued / used · 7-day expiry'],
     ];
     $('#holiday-stats').innerHTML = stats
       .map(

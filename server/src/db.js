@@ -184,6 +184,7 @@ db.exec(`
     requested_at INTEGER,
     paid_at INTEGER,
     paid_ref TEXT,
+    credited_at INTEGER,
     created_at INTEGER NOT NULL,
     meta TEXT
   );
@@ -393,12 +394,27 @@ for (const sql of [
   'ALTER TABLE orders ADD COLUMN coupon_discount_cents INTEGER',
   'ALTER TABLE orders ADD COLUMN balance_applied_cents INTEGER',
   'ALTER TABLE users ADD COLUMN store_balance_cents INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE advent_cash_prizes ADD COLUMN credited_at INTEGER',
 ]) {
   try {
     db.exec(sql);
   } catch {
     /* column already exists */
   }
+}
+
+/* Advent coupons are short-lived: seven days from issue. Cap any unused
+   coupon created before this rule too, so nobody can sit on one until later. */
+try {
+  db.exec(`
+    UPDATE coupons
+       SET expires_at = created_at + ${7 * 86_400_000}
+     WHERE active = 1
+       AND uses < max_uses
+       AND (expires_at IS NULL OR expires_at > created_at + ${7 * 86_400_000});
+  `);
+} catch (err) {
+  console.error('Coupon expiry migration failed:', err.message);
 }
 try {
   db.exec(`

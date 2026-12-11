@@ -38,6 +38,7 @@
     requested: 'Payout requested',
     paid: 'Paid',
     rejected: 'Rejected',
+    credited: 'Converted to store credit',
   };
 
   let state = { sale: null, advent: null };
@@ -120,8 +121,14 @@
       const status = claim.cash?.status || 'pending';
       if (status === 'paid') return '<span class="pill ice">Paid</span>';
       if (status === 'rejected') return '<span class="pill ice">Rejected</span>';
+      if (status === 'credited') return '<span class="pill ok">Store credit</span>';
       if (status === 'requested') return '<span class="pill ice">Cash requested</span>';
       return '<span class="pill sale">Cash pending</span>';
+    }
+    if (claim.coupon && !claim.coupon.available) {
+      return claim.coupon.expired
+        ? '<span class="pill bad">Coupon expired</span>'
+        : '<span class="pill ice">Coupon used</span>';
     }
     return '<span class="pill ice">Delivered</span>';
   }
@@ -140,6 +147,12 @@
           claim.cash && claim.cash.status === 'pending'
             ? `<button class="btn btn-subtle btn-small" type="button" data-cash-claim="${claim.day}">Add payout details</button>`
             : '';
+        const creditButton =
+          claim.cash && ['pending', 'requested'].includes(claim.cash.status)
+            ? `<button class="btn btn-subtle btn-small" type="button" data-cash-credit="${esc(
+                claim.cash.id
+              )}">Convert to credit</button>`
+            : '';
         return `<div class="advent-claim-row">
             <div>
               <b>Day ${claim.day} · ${esc(dayLabel(claim.day))}</b>
@@ -147,6 +160,7 @@
             </div>
             <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
               ${cashButton}
+              ${creditButton}
               ${claimStatusPill(claim)}
             </div>
           </div>`;
@@ -229,9 +243,21 @@
   }
 
   function prizeMessage(claim) {
+    if (claim.prizeType === 'cash') {
+      if (claim.cash?.status === 'credited') {
+        return 'Converted to store credit. The full amount is ready to spend in the store.';
+      }
+      return 'Submit payout details, or convert the full amount to store credit instantly.';
+    }
+    if (claim.prizeType === 'coupon') {
+      if (claim.coupon?.expired) return 'This coupon expired. Coupons last 7 days after they are claimed.';
+      if (claim.coupon?.used) return 'This coupon has already been used.';
+      if (claim.coupon?.expiresAt) {
+        return `Use this coupon at checkout before ${when(claim.coupon.expiresAt)}. Coupons last 7 days.`;
+      }
+      return 'Use this coupon at checkout within 7 days.';
+    }
     if (claim.detail && claim.detail.message) return claim.detail.message;
-    if (claim.prizeType === 'cash') return 'Submit payout details and the owner sends the cash manually.';
-    if (claim.prizeType === 'coupon') return 'Use this coupon at checkout before January 31, 2027.';
     if (claim.prizeType === 'license') return 'Your new key is ready in the dashboard.';
     if (claim.prizeType === 'license_time') return 'Extra time was added to your active licenses.';
     if (claim.prizeType === 'balance') return 'Added to your store balance. Use it on any order.';
@@ -245,7 +271,8 @@
       const options = CASH_METHODS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('');
       return `<form class="cash-form" data-cash-form="${esc(cash.id)}">
           <p class="form-note">
-            ${money(cash.amountCents)} cash. Choose where the owner should send it. Payouts are manual.
+            ${money(cash.amountCents)} cash. Choose where the owner should send it, or convert it
+            to store credit instantly.
           </p>
           <div class="field-row">
             <div class="field">
@@ -258,8 +285,11 @@
                 placeholder="Cash App $tag, PayPal email, or wallet address">
             </div>
           </div>
-          <div>
+          <div class="prize-actions">
             <button class="btn btn-primary" type="submit">Send payout details</button>
+            <button class="btn btn-subtle" type="button" data-cash-credit="${esc(
+              cash.id
+            )}">Convert to store credit</button>
           </div>
         </form>`;
     }
@@ -267,7 +297,17 @@
     if (cash.status === 'requested') {
       return `<p class="form-note">Payout requested${method}${
         cash.handle ? ` · ${esc(cash.handle)}` : ''
-      }. The owner sends it manually.</p>`;
+      }. The owner sends it manually, or you can still switch it to store credit.</p>
+      <div class="prize-actions">
+        <button class="btn btn-subtle btn-small" type="button" data-cash-credit="${esc(
+          cash.id
+        )}">Convert to store credit</button>
+      </div>`;
+    }
+    if (cash.status === 'credited') {
+      return `<p class="form-note">Converted to store credit — ${money(
+        cash.amountCents
+      )} was added to your balance. <a class="link" href="/game.html">Spend it in the store →</a></p>`;
     }
     if (cash.status === 'paid') {
       return `<p class="form-note">Paid${method}${cash.paidRef ? ` · reference ${esc(cash.paidRef)}` : ''}.</p>`;
@@ -283,8 +323,15 @@
   function prizeExtra(claim) {
     let extra = '';
     if (claim.coupon) {
-      extra += `<div style="margin-top:.5rem"><span class="prize-code">${esc(claim.coupon.code)}</span>
-          <button class="btn btn-subtle btn-small" type="button" data-copy="${esc(claim.coupon.code)}">Copy</button></div>`;
+      if (claim.coupon.available) {
+        extra += `<div style="margin-top:.5rem"><span class="prize-code">${esc(claim.coupon.code)}</span>
+          <button class="btn btn-subtle btn-small" type="button" data-copy="${esc(claim.coupon.code)}">Copy</button></div>
+          <p class="form-note">Expires ${when(claim.coupon.expiresAt)} · one-time coupon.</p>`;
+      } else {
+        extra += `<p class="form-note">This coupon is ${
+          claim.coupon.expired ? 'expired' : 'already used'
+        } and can no longer be applied at checkout.</p>`;
+      }
     }
     if (claim.license) {
       const key = claim.key || claim.license.preview;
@@ -359,9 +406,45 @@
     return (state.advent?.days || []).find((entry) => entry.day === Number(day))?.claim || null;
   }
 
+  function findCash(cashId) {
+    for (const entry of state.advent?.days || []) {
+      if (entry.claim?.cash?.id === cashId) return entry.claim.cash;
+    }
+    return null;
+  }
+
   function applyCashUpdate(cashId, prize) {
     for (const entry of state.advent?.days || []) {
       if (entry.claim?.cash?.id === cashId) entry.claim.cash = prize;
+    }
+  }
+
+  async function convertCashToCredit(cashId) {
+    const cash = findCash(cashId);
+    const amount = cash ? money(cash.amountCents) : 'this prize';
+    if (!window.confirm(`Convert ${amount} to store credit? This cancels the cash payout.`)) return;
+
+    clearError();
+    try {
+      const result = await window.KET.api(
+        `/api/holiday/cash/${encodeURIComponent(cashId)}/credit`,
+        { method: 'POST', body: {} }
+      );
+      if (result.balance) state.advent.balance = result.balance;
+      applyCashUpdate(cashId, result.prize);
+      if (revealClaim && revealClaim.cash?.id === cashId) {
+        revealClaim.cash = result.prize;
+        showReveal(revealClaim, true);
+      }
+      render();
+      window.KET.toast(
+        result.already
+          ? 'That prize is already store credit.'
+          : `${amount} added to your store credit.`,
+        'ok'
+      );
+    } catch (err) {
+      showError(err.message || 'Could not convert that prize to store credit.');
     }
   }
 
@@ -389,6 +472,12 @@
     if (cashButton) {
       const claim = findClaim(cashButton.dataset.cashClaim);
       if (claim) showReveal(claim);
+      return;
+    }
+
+    const creditButton = event.target.closest('[data-cash-credit]');
+    if (creditButton) {
+      convertCashToCredit(creditButton.dataset.cashCredit);
       return;
     }
 

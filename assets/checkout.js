@@ -142,8 +142,11 @@
       if (couponError) {
         setCouponNote(couponError, true);
       } else if (quote && quote.couponDiscountCents > 0) {
+        const expires = quote.coupon?.expiresAt
+          ? ` Expires ${window.KET.date(quote.coupon.expiresAt)}.`
+          : '';
         setCouponNote(
-          `Coupon ${quote.couponCode} applied — ${money(quote.couponDiscountCents)} off.`,
+          `Coupon ${quote.couponCode} applied — ${money(quote.couponDiscountCents)} off.${expires}`,
           false
         );
       } else {

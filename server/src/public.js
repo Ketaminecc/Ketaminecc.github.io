@@ -318,6 +318,20 @@ router.post(
   }
 );
 
+router.post(
+  '/holiday/cash/:id/credit',
+  requireUser,
+  rateLimit({ windowMs: 60 * 60_000, max: 20, key: 'advent-cash-credit' }),
+  (req, res) => {
+    try {
+      const result = holiday.convertCashToCredit(req.user.id, req.params.id);
+      return res.json({ ok: true, ...result });
+    } catch (err) {
+      return holidayError(res, err);
+    }
+  }
+);
+
 router.post('/checkout', requireUser, rateLimit({ windowMs: 10 * 60_000, max: 15, key: 'checkout' }), async (req, res) => {
   const product = getProduct(req.body?.productId || req.body?.slug || '');
   if (!product || !product.active) return res.status(404).json({ error: 'Product not available.' });
