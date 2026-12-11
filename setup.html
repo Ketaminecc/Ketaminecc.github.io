@@ -71,7 +71,7 @@
               </span>
             </button>
             <button class="docs-link" type="button" data-doc="rust" aria-pressed="false">
-              <img class="docs-link-icon" src="/assets/game-rust.webp" alt="" width="34" height="34">
+              <img class="docs-link-icon" src="/assets/game-rust-icon.png" alt="" width="34" height="34">
               <span class="docs-link-copy">
                 <b>Rust</b>
                 <small>external loader</small>
@@ -172,6 +172,7 @@
             <h3 class="docs-h">01 · Before you start</h3>
             <ul class="docs-list">
               <li>Windows 10/11, 64-bit.</li>
+              <li>Rust installed through Steam.</li>
               <li>An active <b>Rust</b> key.</li>
               <li>Antivirus off, or the loader folder excluded.</li>
               <li><b>Microsoft Vulnerable Driver Blocklist</b> off.</li>
@@ -186,10 +187,10 @@
             </div>
 
             <h3 class="docs-h">02 · Download</h3>
-            <p>Download <code>Rust.exe</code> and keep it in a permanent folder, e.g. <code>Documents\ketamine-rust</code>. Do not run it from your Downloads folder.</p>
+            <p>Download the ZIP and extract it to a permanent folder, e.g. <code>Documents\ketamine-rust</code>. It contains <code>Rust.exe</code> and the <code>configs</code> folder. Do not run the loader from inside the ZIP.</p>
             <div class="setup-actions">
               <button class="btn btn-primary btn-small" type="button" data-download="rust">Download Rust loader</button>
-              <span class="setup-note">Windows x64 · EXE</span>
+              <span class="setup-note">Windows x64 · ZIP</span>
             </div>
             <p class="setup-note" data-download-status aria-live="polite">Each click issues a private link that expires after one use.</p>
 
@@ -212,8 +213,8 @@
             <h3 class="docs-h">04 · Sign in</h3>
             <ol class="docs-steps">
               <li>
-                <b>Close Rust first</b>
-                <p>The loader starts the game for you. Close it if it is already running.</p>
+                <b>Extract</b>
+                <p>Keep <code>Rust.exe</code> and the <code>configs</code> folder together in a permanent folder.</p>
               </li>
               <li>
                 <b>Run as administrator</b>
@@ -221,7 +222,7 @@
               </li>
               <li>
                 <b>Press Launch</b>
-                <p>Use the email from your order and the <code>RUST-…</code> key from <a class="link" href="/dashboard.html">Keys</a>. Wait for the license check to finish.</p>
+                <p>Use the email from your order and the <code>RUST-…</code> key from <a class="link" href="/dashboard.html">Keys</a>. The loader starts Rust through Steam and waits for it.</p>
               </li>
             </ol>
             <div class="setup-credentials">
@@ -247,7 +248,7 @@
 
             <div class="docs-callout">
               <b>Driver failed?</b>
-              <p><code>Driver could not be mapped</code> means antivirus or the Vulnerable Driver Blocklist is still active. Turn both off, restart Windows, and run <code>Rust.exe</code> as administrator.</p>
+              <p><code>the kernel driver could not be mapped</code> means antivirus or the Vulnerable Driver Blocklist is still active. Turn both off, restart Windows, and run <code>Rust.exe</code> as administrator. If it still fails, send <code>debug.log</code> from next to the exe with your order number.</p>
             </div>
           </article>
 

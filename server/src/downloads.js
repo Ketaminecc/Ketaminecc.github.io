@@ -36,7 +36,7 @@ const BUILD_LABELS = {
 
 const BUILDS = {
   cs2: { file: 'cs2.zip', name: 'Ketamine.cc-CS2.zip', game: 'cs2' },
-  rust: { file: 'rust-loader.exe', name: 'Rust.exe', game: 'rust' },
+  rust: { file: 'rust.zip', name: 'Ketamine.cc-Rust.zip', game: 'rust' },
   roblox: { file: 'roblox-external.zip', name: 'Ketamine.cc-Roblox-External.zip', game: 'roblox' },
 };
 
