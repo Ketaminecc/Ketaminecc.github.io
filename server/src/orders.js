@@ -12,6 +12,7 @@ const {
 } = require('./security');
 const { sendPurchaseLog } = require('./discord');
 const { normalizeGame } = require('./games');
+const { licenseTable } = require('./license-tables');
 
 const DAY = 86_400_000;
 
@@ -90,8 +91,9 @@ function createLicenseRecord({
   const ownerGame = normalizeGame(
     (product && product.game) || game || (order && order.game) || 'cs2'
   );
+  const table = licenseTable(ownerGame);
   db.prepare(
-    `INSERT INTO licenses (id, order_id, user_id, product_id, email, key_enc, key_hash, key_preview, status, issued_at, expires_at, duration_days, game, note)
+    `INSERT INTO ${table} (id, order_id, user_id, product_id, email, key_enc, key_hash, key_preview, status, issued_at, expires_at, duration_days, game, note)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
@@ -109,7 +111,7 @@ function createLicenseRecord({
     ownerGame,
     note
   );
-  return db.prepare('SELECT * FROM licenses WHERE id = ?').get(id);
+  return db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
 }
 
 function generateUniqueKey(game = 'cs2') {
@@ -162,9 +164,12 @@ function issueStockKey({ product, durationDays, note = null, status = 'stock', g
 
 function claimStockKey(order, product) {
   const targetGame = normalizeGame((product && product.game) || order.game || 'cs2');
+  const table = licenseTable(targetGame);
   const row = db
     .prepare(
-      "SELECT * FROM licenses WHERE product_id = ? AND game = ? AND status = 'stock' ORDER BY issued_at ASC LIMIT 1"
+      `SELECT * FROM ${table}
+        WHERE product_id = ? AND game = ? AND status = 'stock'
+        ORDER BY issued_at ASC LIMIT 1`
     )
     .get(product.id, targetGame);
   if (!row) return null;
@@ -173,7 +178,7 @@ function claimStockKey(order, product) {
   const expiresAt = days === null || days === undefined ? null : issuedAt + Number(days) * DAY;
   const result = db
     .prepare(
-      `UPDATE licenses
+      `UPDATE ${table}
           SET status = 'active', order_id = ?, user_id = ?, email = ?, issued_at = ?, expires_at = ?,
               game = ?
         WHERE id = ? AND status = 'stock' AND game = ?`
@@ -189,7 +194,7 @@ function claimStockKey(order, product) {
       targetGame
     );
   if (!result.changes) return null;
-  const license = db.prepare('SELECT * FROM licenses WHERE id = ?').get(row.id);
+  const license = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(row.id);
   return { license, key: decryptText(license.key_enc) };
 }
 
@@ -329,13 +334,20 @@ function serializeLicenseForUser(row) {
 }
 
 function revokeLicensesForOrder(orderId, reason = 'revoked') {
+  const order = getOrderById(orderId);
+  if (!order) return 0;
+  const table = licenseTable(order.game);
   const now = Date.now();
-  const rows = db.prepare('SELECT * FROM licenses WHERE order_id = ?').all(orderId);
-  db.prepare("UPDATE licenses SET status = 'revoked', revoked_at = ? WHERE order_id = ? AND status != 'blacklisted'").run(
-    now,
+  const rows = db.prepare(`SELECT * FROM ${table} WHERE order_id = ?`).all(orderId);
+  db.prepare(
+    `UPDATE ${table}
+        SET status = 'revoked', revoked_at = ?
+      WHERE order_id = ? AND status != 'blacklisted'`
+  ).run(now, orderId);
+  db.prepare('UPDATE orders SET meta = ? WHERE id = ?').run(
+    JSON.stringify({ revokeReason: reason, revokedAt: now }),
     orderId
   );
-  db.prepare('UPDATE orders SET meta = ? WHERE id = ?').run(JSON.stringify({ revokeReason: reason, revokedAt: now }), orderId);
   return rows.length;
 }
 

@@ -23,6 +23,7 @@ const {
 } = require('./security');
 const { licenseStatus } = require('./orders');
 const games = require('./games');
+const { licenseTable } = require('./license-tables');
 
 const router = express.Router();
 
@@ -217,9 +218,10 @@ router.post(
         });
       }
 
+      const table = licenseTable(row.game);
       const now = Date.now();
       if (!row.email) {
-        db.prepare('UPDATE licenses SET email = ? WHERE id = ?').run(email, row.id);
+        db.prepare(`UPDATE ${table} SET email = ? WHERE id = ?`).run(email, row.id);
       }
       const user = db.prepare('SELECT id, blacklisted FROM users WHERE email = ?').get(email);
       if (user?.blacklisted) {
@@ -230,7 +232,7 @@ router.post(
         });
       }
       if (user) {
-        db.prepare('UPDATE licenses SET user_id = COALESCE(user_id, ?) WHERE id = ?').run(
+        db.prepare(`UPDATE ${table} SET user_id = COALESCE(user_id, ?) WHERE id = ?`).run(
           user.id,
           row.id
         );

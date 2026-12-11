@@ -30,6 +30,7 @@ const { refundPaymentIntent, stripeConfigured, stripeSource, webhookSecret, rese
 const { sendTestLog, getWebhookUrl, isValidWebhook } = require('./discord');
 const { publicPaymentMode } = require('./payments');
 const games = require('./games');
+const { LICENSE_TABLE_LIST, licenseTable } = require('./license-tables');
 const licensing = require('./licensing');
 
 const router = express.Router();
@@ -304,7 +305,10 @@ router.post('/licenses/generate', (req, res) => {
   }
 
   const stockCount = db
-    .prepare("SELECT COUNT(*) AS c FROM licenses WHERE product_id = ? AND status = 'stock'")
+    .prepare(
+      `SELECT COUNT(*) AS c FROM ${licenseTable(product.game)}
+        WHERE product_id = ? AND status = 'stock'`
+    )
     .get(product.id).c;
 
   audit('admin', 'license.restock', product.slug, { quantity, durationDays, game: product.game || 'cs2', stockCount });
@@ -439,10 +443,13 @@ router.post('/licenses/redeem', (req, res) => {
 
   const note = String(req.body?.note || '').slice(0, 300) || null;
   const targetGame = games.normalizeGame(product.game);
+  const table = licenseTable(targetGame);
   const now = Date.now();
   let row = db
     .prepare(
-      "SELECT * FROM licenses WHERE product_id = ? AND game = ? AND status = 'stock' ORDER BY issued_at ASC LIMIT 1"
+      `SELECT * FROM ${table}
+        WHERE product_id = ? AND game = ? AND status = 'stock'
+        ORDER BY issued_at ASC LIMIT 1`
     )
     .get(product.id, targetGame);
   let source = 'stock';
@@ -456,7 +463,7 @@ router.post('/licenses/redeem', (req, res) => {
       : now + Number(days) * 86_400_000;
     const result = db
       .prepare(
-        `UPDATE licenses
+        `UPDATE ${table}
             SET status = 'active', email = ?, user_id = ?, issued_at = ?, expires_at = ?,
                 duration_days = ?, game = ?, note = COALESCE(?, note)
           WHERE id = ? AND status = 'stock' AND game = ?`
@@ -499,7 +506,10 @@ router.post('/licenses/redeem', (req, res) => {
     licenseId: row.id,
   });
   const remaining = db
-    .prepare("SELECT COUNT(*) AS c FROM licenses WHERE product_id = ? AND status = 'stock'")
+    .prepare(
+      `SELECT COUNT(*) AS c FROM ${table}
+        WHERE product_id = ? AND status = 'stock'`
+    )
     .get(product.id).c;
 
   return res.status(201).json({
@@ -520,7 +530,11 @@ router.post('/licenses/redeem', (req, res) => {
 router.post('/licenses/:id/revoke', (req, res) => {
   const license = db.prepare('SELECT * FROM licenses WHERE id = ?').get(req.params.id);
   if (!license) return res.status(404).json({ error: 'License not found.' });
-  db.prepare("UPDATE licenses SET status = 'revoked', revoked_at = ? WHERE id = ?").run(Date.now(), license.id);
+  db.prepare(
+    `UPDATE ${licenseTable(license.game)}
+        SET status = 'revoked', revoked_at = ?
+      WHERE id = ?`
+  ).run(Date.now(), license.id);
   audit('admin', 'license.revoke', license.key_preview, { licenseId: license.id });
   res.json({ ok: true });
 });
@@ -528,7 +542,11 @@ router.post('/licenses/:id/revoke', (req, res) => {
 router.post('/licenses/:id/blacklist', (req, res) => {
   const license = db.prepare('SELECT * FROM licenses WHERE id = ?').get(req.params.id);
   if (!license) return res.status(404).json({ error: 'License not found.' });
-  db.prepare("UPDATE licenses SET status = 'blacklisted', revoked_at = ? WHERE id = ?").run(Date.now(), license.id);
+  db.prepare(
+    `UPDATE ${licenseTable(license.game)}
+        SET status = 'blacklisted', revoked_at = ?
+      WHERE id = ?`
+  ).run(Date.now(), license.id);
   try {
     db.prepare('INSERT INTO blacklist (id, kind, value, reason, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
       `bl_${require('crypto').randomBytes(10).toString('hex')}`,
@@ -608,10 +626,13 @@ router.post('/users/:id/blacklist', (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!user) return res.status(404).json({ error: 'User not found.' });
   db.prepare('UPDATE users SET blacklisted = 1 WHERE id = ?').run(user.id);
-  db.prepare("UPDATE licenses SET status = 'revoked', revoked_at = ? WHERE user_id = ? AND status = 'active'").run(
-    Date.now(),
-    user.id
-  );
+  for (const table of LICENSE_TABLE_LIST) {
+    db.prepare(
+      `UPDATE ${table}
+          SET status = 'revoked', revoked_at = ?
+        WHERE user_id = ? AND status = 'active'`
+    ).run(Date.now(), user.id);
+  }
   try {
     db.prepare('INSERT INTO blacklist (id, kind, value, reason, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
       `bl_${require('crypto').randomBytes(10).toString('hex')}`,

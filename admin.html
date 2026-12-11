@@ -134,6 +134,11 @@
             <div style="padding:1.1rem 1.1rem 0">
               <div class="admin-toolbar" style="margin-bottom:.6rem">
                 <input class="input grow" id="license-search" type="search" placeholder="Search key, email, or order">
+                <select class="select" id="license-game" aria-label="Filter licenses by game">
+                  <option value="">All games</option>
+                  <option value="cs2">CS2</option>
+                  <option value="rust">Rust</option>
+                </select>
                 <button class="btn btn-ghost btn-small" type="button" id="licenses-refresh">Search</button>
               </div>
               <p class="form-note" id="license-stock" style="margin-bottom:.7rem">Loading stock…</p>
@@ -603,6 +608,6 @@
 
   <script src="/assets/config.js?v=27"></script>
   <script src="/assets/app.js?v=27"></script>
-  <script src="/assets/admin.js?v=30"></script>
+  <script src="/assets/admin.js?v=31"></script>
 </body>
 </html>

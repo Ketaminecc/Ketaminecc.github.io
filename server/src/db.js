@@ -3,6 +3,12 @@
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 const config = require('./config');
+const {
+  LICENSE_COLUMNS,
+  LICENSE_COLUMN_SQL,
+  LICENSE_TABLES,
+  LICENSE_TABLE_LIST,
+} = require('./license-tables');
 
 const db = new DatabaseSync(path.join(config.dataDir, 'store.db'));
 
@@ -72,23 +78,6 @@ db.exec(`
     meta TEXT
   );
 
-  CREATE TABLE IF NOT EXISTS licenses (
-    id TEXT PRIMARY KEY,
-    order_id TEXT,
-    user_id TEXT,
-    product_id TEXT,
-    email TEXT,
-    key_enc TEXT NOT NULL,
-    key_hash TEXT NOT NULL UNIQUE,
-    key_preview TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'active',
-    issued_at INTEGER NOT NULL,
-    expires_at INTEGER,
-    duration_days INTEGER,
-    revoked_at INTEGER,
-    note TEXT
-  );
-
   CREATE TABLE IF NOT EXISTS license_bindings (
     license_id TEXT PRIMARY KEY,
     hwid_hash TEXT NOT NULL,
@@ -136,33 +125,145 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
   CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at);
-  CREATE INDEX IF NOT EXISTS idx_licenses_user ON licenses(user_id);
-  CREATE INDEX IF NOT EXISTS idx_licenses_order ON licenses(order_id);
   CREATE INDEX IF NOT EXISTS idx_bindings_hwid ON license_bindings(hwid_hash);
   CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
   CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created_at);
 `);
 
-// Migrate databases created before license emails were stored.
-try {
-  db.exec('ALTER TABLE licenses ADD COLUMN email TEXT');
-} catch {
-  /* column already exists */
+function objectType(name) {
+  const row = db.prepare('SELECT type FROM sqlite_master WHERE name = ?').get(name);
+  return row ? row.type : null;
 }
-try {
-  db.exec('ALTER TABLE licenses ADD COLUMN duration_days INTEGER');
-} catch {
-  /* column already exists */
+
+/* The key tables are deliberately separate. Each one can only hold its own
+   game, so a bad write cannot put a Rust key in the CS2 pool or the reverse. */
+function createLicenseTable(table, game) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ${table} (
+      id TEXT PRIMARY KEY,
+      order_id TEXT,
+      user_id TEXT,
+      product_id TEXT,
+      email TEXT,
+      key_enc TEXT NOT NULL,
+      key_hash TEXT NOT NULL UNIQUE,
+      key_preview TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      issued_at INTEGER NOT NULL,
+      expires_at INTEGER,
+      duration_days INTEGER,
+      revoked_at INTEGER,
+      note TEXT,
+      game TEXT NOT NULL DEFAULT '${game}' CHECK (game = '${game}')
+    );
+    CREATE INDEX IF NOT EXISTS idx_${table}_user ON ${table}(user_id);
+    CREATE INDEX IF NOT EXISTS idx_${table}_order ON ${table}(order_id);
+    CREATE INDEX IF NOT EXISTS idx_${table}_email ON ${table}(email);
+    CREATE INDEX IF NOT EXISTS idx_${table}_product_status ON ${table}(product_id, status);
+  `);
 }
+
+/* One-time move from the old shared licenses table. The copy is transactional:
+   every old id must exist in one of the new tables before the old table is
+   dropped, otherwise the whole migration rolls back and the server refuses to
+   start with a half-migrated key store. */
+function ensureLicenseStorage() {
+  const legacy = objectType('licenses') === 'table';
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const [game, table] of Object.entries(LICENSE_TABLES)) createLicenseTable(table, game);
+
+    if (legacy) {
+      const oldCount = db.prepare('SELECT COUNT(*) AS c FROM licenses').get().c;
+      const selectFor = (game) =>
+        LICENSE_COLUMNS.map((column) => (column === 'game' ? `'${game}'` : `"${column}"`)).join(', ');
+      db.exec(`
+        INSERT OR IGNORE INTO cs2_licenses (${LICENSE_COLUMN_SQL})
+        SELECT ${selectFor('cs2')} FROM licenses
+         WHERE lower(COALESCE(game, '')) <> 'rust';
+        INSERT OR IGNORE INTO rust_licenses (${LICENSE_COLUMN_SQL})
+        SELECT ${selectFor('rust')} FROM licenses
+         WHERE lower(COALESCE(game, '')) = 'rust';
+      `);
+      const missing = db
+        .prepare(
+          `SELECT COUNT(*) AS c
+             FROM licenses old
+            WHERE NOT EXISTS (SELECT 1 FROM cs2_licenses n WHERE n.id = old.id)
+              AND NOT EXISTS (SELECT 1 FROM rust_licenses n WHERE n.id = old.id)`
+        )
+        .get().c;
+      if (missing) throw new Error(`license split missed ${missing} row(s) of ${oldCount}`);
+      db.exec('DROP TABLE licenses');
+    }
+
+    db.exec(`
+      UPDATE cs2_licenses SET game = 'cs2' WHERE game IS NULL OR game <> 'cs2';
+      UPDATE rust_licenses SET game = 'rust' WHERE game IS NULL OR game <> 'rust';
+    `);
+
+    // Existing reports read the combined name. It is a view, not a table:
+    // writes must go through licenseTable() in license-tables.js.
+    db.exec('DROP VIEW IF EXISTS licenses');
+    db.exec(`
+      CREATE VIEW licenses AS
+      SELECT ${LICENSE_COLUMN_SQL} FROM cs2_licenses
+      UNION ALL
+      SELECT ${LICENSE_COLUMN_SQL} FROM rust_licenses
+    `);
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      /* already rolled back */
+    }
+    throw err;
+  }
+
+  try {
+    for (const table of LICENSE_TABLE_LIST) {
+      db.exec(`
+        UPDATE ${table}
+           SET email = (SELECT customer_email FROM orders WHERE orders.id = ${table}.order_id)
+         WHERE email IS NULL AND order_id IS NOT NULL;
+        UPDATE ${table}
+           SET email = (SELECT email FROM users WHERE users.id = ${table}.user_id)
+         WHERE email IS NULL AND user_id IS NOT NULL;
+      `);
+    }
+  } catch (err) {
+    console.error('License email migration failed:', err.message);
+  }
+
+  const cs2 = db.prepare('SELECT COUNT(*) AS c FROM cs2_licenses').get().c;
+  const rust = db.prepare('SELECT COUNT(*) AS c FROM rust_licenses').get().c;
+  console.log(`[licenses] storage ready: cs2=${cs2} rust=${rust}`);
+}
+
+const legacyLicenses = objectType('licenses') === 'table';
+if (legacyLicenses) {
+  for (const sql of [
+    'ALTER TABLE licenses ADD COLUMN email TEXT',
+    'ALTER TABLE licenses ADD COLUMN duration_days INTEGER',
+    'ALTER TABLE licenses ADD COLUMN game TEXT',
+  ]) {
+    try {
+      db.exec(sql);
+    } catch {
+      /* column already exists */
+    }
+  }
+}
+
 for (const sql of [
   'ALTER TABLE orders ADD COLUMN payment_method TEXT',
   'ALTER TABLE orders ADD COLUMN payment_ref TEXT',
   'ALTER TABLE orders ADD COLUMN payment_claimed_at INTEGER',
-  // The game a product, order, or license belongs to. Added after the first
-  // live rows, so every read falls back to cs2 for rows that predate it.
+  // The game a product or order belongs to. Added after the first live rows,
+  // so every read falls back to cs2 for rows that predate it.
   'ALTER TABLE products ADD COLUMN game TEXT',
   'ALTER TABLE orders ADD COLUMN game TEXT',
-  'ALTER TABLE licenses ADD COLUMN game TEXT',
 ]) {
   try {
     db.exec(sql);
@@ -178,25 +279,13 @@ try {
        AND (slug LIKE 'rust-%' OR id GLOB 'prd_rust_*');
     UPDATE products SET game = 'cs2' WHERE game IS NULL OR game = '' OR game NOT IN ('cs2', 'rust');
     UPDATE orders SET game = 'cs2' WHERE game IS NULL OR game = '' OR game NOT IN ('cs2', 'rust');
-    UPDATE licenses SET game = 'cs2' WHERE game IS NULL OR game = '' OR game NOT IN ('cs2', 'rust');
     CREATE INDEX IF NOT EXISTS idx_products_game ON products(game);
   `);
 } catch (err) {
   console.error('Game migration failed:', err.message);
 }
-try {
-  db.exec(`
-    UPDATE licenses
-       SET email = (SELECT customer_email FROM orders WHERE orders.id = licenses.order_id)
-     WHERE email IS NULL AND order_id IS NOT NULL;
-    UPDATE licenses
-       SET email = (SELECT email FROM users WHERE users.id = licenses.user_id)
-     WHERE email IS NULL AND user_id IS NOT NULL;
-    CREATE INDEX IF NOT EXISTS idx_licenses_email ON licenses(email);
-  `);
-} catch (err) {
-  console.error('License email migration failed:', err.message);
-}
+
+ensureLicenseStorage();
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 
@@ -429,11 +518,20 @@ function listProducts({ includeInactive = false, game = null } = {}) {
 }
 
 function stockCounts() {
-  const rows = db
-    .prepare("SELECT product_id, COUNT(*) AS c FROM licenses WHERE status = 'stock' AND product_id IS NOT NULL GROUP BY product_id")
-    .all();
   const counts = Object.create(null);
-  for (const row of rows) counts[row.product_id] = Number(row.c) || 0;
+  for (const table of LICENSE_TABLE_LIST) {
+    const rows = db
+      .prepare(
+        `SELECT product_id, COUNT(*) AS c
+           FROM ${table}
+          WHERE status = 'stock' AND product_id IS NOT NULL
+          GROUP BY product_id`
+      )
+      .all();
+    for (const row of rows) {
+      counts[row.product_id] = (counts[row.product_id] || 0) + (Number(row.c) || 0);
+    }
+  }
   return counts;
 }
 

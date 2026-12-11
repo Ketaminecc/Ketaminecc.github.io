@@ -5,6 +5,7 @@ const path = require('path');
 const config = require('./config');
 const { db } = require('./db');
 const { getOrderBySession, getOrderById, fulfillOrder } = require('./orders');
+const { licenseTable } = require('./license-tables');
 const { originGuard, cors } = require('./security');
 const { stripe, stripeConfigured, webhookSecret, retrieveCheckoutSession } = require('./stripe');
 const { getWebhookUrl, isValidWebhook } = require('./discord');
@@ -84,10 +85,11 @@ app.post('/api/webhook/stripe', express.raw({ type: 'application/json', limit: '
         const order = db.prepare('SELECT * FROM orders WHERE stripe_payment_intent = ?').get(paymentIntent);
         if (order && order.status !== 'refunded') {
           db.prepare("UPDATE orders SET status = 'refunded', refunded_at = ? WHERE id = ?").run(Date.now(), order.id);
-          db.prepare("UPDATE licenses SET status = 'revoked', revoked_at = ? WHERE order_id = ? AND status = 'active'").run(
-            Date.now(),
-            order.id
-          );
+          db.prepare(
+            `UPDATE ${licenseTable(order.game)}
+                SET status = 'revoked', revoked_at = ?
+              WHERE order_id = ? AND status = 'active'`
+          ).run(Date.now(), order.id);
         }
       }
     }

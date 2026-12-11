@@ -3,6 +3,7 @@
 const express = require('express');
 const config = require('./config');
 const games = require('./games');
+const { LICENSE_TABLE_LIST, licenseTable } = require('./license-tables');
 const { db, getProduct, listProducts, getSetting, isBlacklisted, audit, stockCounts } = require('./db');
 const {
   normalizeEmail,
@@ -44,10 +45,13 @@ function mePayload(user) {
 }
 
 function claimEmailLicenses(user) {
-  db.prepare('UPDATE licenses SET user_id = ? WHERE user_id IS NULL AND lower(email) = lower(?)').run(
-    user.id,
-    user.email
-  );
+  for (const table of LICENSE_TABLE_LIST) {
+    db.prepare(
+      `UPDATE ${table}
+          SET user_id = ?
+        WHERE user_id IS NULL AND lower(email) = lower(?)`
+    ).run(user.id, user.email);
+  }
 }
 
 function publicProduct(p, stock = 0) {
@@ -356,9 +360,10 @@ router.post(
     const expiresAt = days === null || days === undefined
       ? null
       : now + Number(days) * 86_400_000;
+    const table = licenseTable(row.game);
     const result = db
       .prepare(
-        `UPDATE licenses
+        `UPDATE ${table}
             SET status = 'active', user_id = ?, email = ?, issued_at = ?, expires_at = ?
           WHERE id = ? AND status IN ('stock', 'reseller')`
       )

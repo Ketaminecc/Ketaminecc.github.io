@@ -408,8 +408,10 @@
   async function loadLicenses() {
     if (!state.products.length) await ensureProducts();
     fillProductSelect();
-    const q = encodeURIComponent($('#license-search').value.trim());
-    const data = await adminApi(`/api/admin/licenses?q=${q}`);
+    const query = new URLSearchParams({ q: $('#license-search').value.trim() });
+    const game = $('#license-game')?.value || '';
+    if (game) query.set('game', game);
+    const data = await adminApi(`/api/admin/licenses?${query.toString()}`);
     state.licenses = data.licenses;
     const stockLine = $('#license-stock');
     if (stockLine) {
@@ -1159,6 +1161,7 @@
     $('#license-search').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') loadLicenses();
     });
+    $('#license-game').addEventListener('change', loadLicenses);
     $('#customer-search').addEventListener('keydown', (event) => {
       if (event.key === 'Enter') loadCustomers();
     });
