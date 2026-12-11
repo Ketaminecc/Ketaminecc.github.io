@@ -1,3 +1,6 @@
 {
-  "api": "https://addressed-warnings-partners-heard.trycloudflare.com"
+  "api": "https://addressed-warnings-partners-heard.trycloudflare.com",
+  "fallbacks": [
+    "https://desperate-delivery-raise-testing.trycloudflare.com"
+  ]
 }
