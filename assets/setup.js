@@ -5,7 +5,12 @@
   const locked = document.getElementById('setup-locked');
   const lockedCopy = document.getElementById('setup-locked-copy');
   const content = document.getElementById('setup-content');
-  const activePill = document.getElementById('setup-active-pill');
+  const picker = document.getElementById('setup-picker');
+  const guide = document.getElementById('setup-guide');
+  const back = document.getElementById('setup-back');
+  const zoom = document.getElementById('setup-zoom');
+  const zoomArt = document.getElementById('setup-zoom-art');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const GAME_LABEL = { cs2: 'Counter-Strike 2', rust: 'Rust' };
   const panels = Array.from(document.querySelectorAll('[data-doc-panel]'));
@@ -18,7 +23,6 @@
   function showLocked(message) {
     loading.hidden = true;
     content.hidden = true;
-    activePill.hidden = true;
     locked.hidden = false;
     if (message) lockedCopy.textContent = message;
   }
@@ -36,9 +40,84 @@
       link.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
 
+    picker.hidden = true;
+    guide.hidden = false;
+    window.scrollTo(0, 0);
+
     if (window.history && window.history.replaceState) {
       window.history.replaceState({}, '', `${window.location.pathname}#${wanted}`);
     }
+  }
+
+  function showPicker() {
+    picker.hidden = false;
+    guide.hidden = true;
+    links.forEach((link) => {
+      link.classList.remove('is-active');
+      link.setAttribute('aria-pressed', 'false');
+    });
+    window.scrollTo(0, 0);
+
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }
+
+  // Zoom into the chosen game mark, fade the page out, then reveal the next view.
+  let switching = false;
+
+  function transitionTo(art, done) {
+    switching = true;
+    zoomArt.src = art.currentSrc || art.src;
+    zoom.hidden = false;
+    zoom.classList.remove('is-out');
+    void zoom.offsetWidth;
+    zoom.classList.add('is-in');
+    content.classList.add('is-switching');
+
+    window.setTimeout(() => {
+      done();
+      content.classList.remove('is-switching');
+      zoom.classList.remove('is-in');
+      zoom.classList.add('is-out');
+    }, 430);
+
+    window.setTimeout(() => {
+      zoom.hidden = true;
+      zoom.classList.remove('is-in', 'is-out');
+      switching = false;
+    }, 900);
+  }
+
+  function selectDoc(game) {
+    const wanted = GAME_LABEL[game] ? game : 'cs2';
+    const link = links.find((item) => item.dataset.doc === wanted);
+    const art = link ? link.querySelector('img') : null;
+
+    if (!art || !zoom || !zoomArt || reduceMotion.matches) {
+      showDoc(wanted);
+      return;
+    }
+    if (switching) return;
+
+    transitionTo(art, () => showDoc(wanted));
+  }
+
+  function selectHome() {
+    if (!zoom || !zoomArt || reduceMotion.matches) {
+      showPicker();
+      return;
+    }
+    if (switching) return;
+
+    const link = links.find((item) => item.classList.contains('is-active'));
+    const art = link ? link.querySelector('img') : null;
+    if (!art) {
+      showPicker();
+      return;
+    }
+
+    transitionTo(art, showPicker);
   }
 
   function markOwnership() {
@@ -82,17 +161,19 @@
     loading.hidden = true;
     locked.hidden = true;
     content.hidden = false;
-    activePill.hidden = false;
 
-    // Open the doc for the first license the account owns, unless a hash names
-    // a game on purpose.
+    // A hash opens that guide directly (bookmarks, links from emails); otherwise
+    // the page opens on the game picker.
     const hash = String(window.location.hash || '').replace('#', '').toLowerCase();
-    showDoc(GAME_LABEL[hash] ? hash : Array.from(owned)[0] || 'cs2');
+    if (GAME_LABEL[hash]) showDoc(hash);
+    else showPicker();
     markOwnership();
   }
 
+  if (back) back.addEventListener('click', selectHome);
+
   links.forEach((link) => {
-    link.addEventListener('click', () => showDoc(link.dataset.doc));
+    link.addEventListener('click', () => selectDoc(link.dataset.doc));
   });
 
   // Build downloads are ticket based: fetch a fresh single-use link on click,

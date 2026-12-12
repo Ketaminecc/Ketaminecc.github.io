@@ -540,6 +540,16 @@
     header.parentNode.insertBefore(bar, header);
   }
 
+  // Ambient animated backdrop on every store page.
+  (function mountSwirl() {
+    if (document.querySelector('.site-swirl')) return;
+    const swirl = document.createElement('div');
+    swirl.className = 'site-swirl';
+    swirl.setAttribute('aria-hidden', 'true');
+    swirl.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
+    document.body.prepend(swirl);
+  })();
+
   document.addEventListener('DOMContentLoaded', () => {
     initHolidayTheme();
     initSnow();

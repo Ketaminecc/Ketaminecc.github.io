@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#090909">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.ketaminecc.website https://api.ketaminecc.site https://*.lhr.life https://*.tunnelmole.net https://*.trycloudflare.com; base-uri 'self'; form-action 'self' https://checkout.stripe.com">
-  <title>Setup guide — Ketamine.cc</title>
+  <title>Setup guides — Ketamine.cc</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="/assets/logo-icon.png" type="image/png">
   <link rel="apple-touch-icon" href="/assets/logo-icon.png">
   <link rel="preload" href="/assets/fonts/Minecraftia.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="/assets/styles.css?v=30">
-  <link rel="stylesheet" href="/assets/offsets-theme.css?v=7">
+  <link rel="stylesheet" href="/assets/styles.css?v=34">
+  <link rel="stylesheet" href="/assets/offsets-theme.css?v=9">
 </head>
-<body class="page-app app-page">
+<body class="page-app app-page page-setup">
   <canvas id="snow" aria-hidden="true"></canvas>
 
   <header class="app-topbar">
@@ -36,14 +36,6 @@
 
   <main class="app-main">
     <div class="app-wrap setup-wrap setup-docs">
-      <div class="page-head setup-head">
-        <div>
-          <h1>Setup guide.</h1>
-          <p>Signed in as <span data-user-email>—</span></p>
-        </div>
-        <span class="pill ok" id="setup-active-pill" hidden>Active license</span>
-      </div>
-
       <section class="panel setup-loading" id="setup-loading">
         <span class="spinner" aria-hidden="true"></span>
         <span>Checking your license…</span>
@@ -59,193 +51,199 @@
         </div>
       </section>
 
-      <section class="docs" id="setup-content" hidden>
-        <aside class="docs-side">
-          <nav class="docs-nav" aria-label="Game documentation">
-            <button class="docs-link is-active" type="button" data-doc="cs2" aria-pressed="true">
-              <img class="docs-link-icon" src="/assets/game-cs2.webp" alt="" width="34" height="34">
-              <span class="docs-link-copy">
-                <b>Counter-Strike 2</b>
+      <section class="setup-hub" id="setup-content" hidden>
+        <div class="setup-picker" id="setup-picker">
+          <nav class="setup-games" aria-label="Choose a game">
+            <button class="setup-game" type="button" data-doc="cs2" aria-label="Counter-Strike 2 setup" aria-pressed="false">
+              <span class="setup-game-art">
+                <img src="/assets/game-cs2.webp" alt="" width="320" height="320">
               </span>
             </button>
-            <button class="docs-link" type="button" data-doc="rust" aria-pressed="false">
-              <img class="docs-link-icon" src="/assets/game-rust-icon.png" alt="" width="34" height="34">
-              <span class="docs-link-copy">
-                <b>Rust</b>
+            <button class="setup-game" type="button" data-doc="rust" aria-label="Rust setup" aria-pressed="false">
+              <span class="setup-game-art">
+                <img src="/assets/game-rust-icon.png" alt="" width="320" height="320">
               </span>
             </button>
+            <span class="setup-game setup-game-preview" aria-hidden="true">
+              <span class="setup-game-art setup-game-art-fortnite">
+                <img src="/assets/fortnite.svg" alt="" width="140" height="140">
+              </span>
+            </span>
           </nav>
-        </aside>
+        </div>
 
-        <div class="docs-main">
-          <!-- ────────────────────────────────────────────── CS2 -->
-          <article class="panel docs-doc" data-doc-panel="cs2">
-            <header class="docs-doc-head">
-              <div>
-                <span class="setup-kicker">Counter-Strike 2</span>
-                <h2>CS2 internal — setup</h2>
-              </div>
-            </header>
+        <div class="setup-guide" id="setup-guide" hidden>
+          <button class="setup-back" type="button" id="setup-back"><span aria-hidden="true">←</span> All games</button>
 
-            <h3 class="docs-h" id="cs2-requirements">01 · Before you start</h3>
-            <ul class="docs-list">
-              <li>Windows 10/11, 64-bit.</li>
-              <li>An active <b>CS2</b> key.</li>
-              <li>Antivirus off, or the loader folder excluded.</li>
-            </ul>
-            <div class="setup-actions">
-              <a class="btn btn-subtle btn-small" href="https://aka.ms/vs/17/release/vc_redist.x64.exe" target="_blank" rel="noopener">C++ redist x64</a>
+          <div class="docs">
+            <div class="docs-main">
+              <!-- ────────────────────────────────────────────── CS2 -->
+              <article class="panel docs-doc" data-doc-panel="cs2">
+                <header class="docs-doc-head">
+                  <img class="docs-doc-icon" src="/assets/game-cs2.webp" alt="" width="56" height="56">
+                  <div class="docs-doc-title">
+                    <h2>Counter-Strike 2</h2>
+                  </div>
+                </header>
+
+                <section class="docs-section">
+                  <h3 class="docs-h">01 · Before you start</h3>
+                  <ul class="docs-list">
+                    <li>Windows 10 or 11, 64-bit.</li>
+                    <li>An active <b>CS2</b> key from <a class="link" href="/dashboard.html">Keys</a>.</li>
+                    <li>Antivirus off, or the loader folder excluded.</li>
+                  </ul>
+                  <p class="docs-copy">Missing DLL? <a class="link" href="https://aka.ms/vs/17/release/vc_redist.x64.exe" target="_blank" rel="noopener">Install the C++ redist x64</a>.</p>
+                </section>
+
+                <section class="docs-section">
+                  <h3 class="docs-h">02 · Download</h3>
+                  <button class="btn btn-primary" type="button" data-download="cs2">Download CS2 loader</button>
+                  <p class="setup-note" data-download-status aria-live="polite"></p>
+                </section>
+
+                <section class="docs-section">
+                  <h3 class="docs-h">03 · Install</h3>
+                  <ol class="docs-steps">
+                    <li>
+                      <b>Extract the ZIP</b>
+                      <p>Use a permanent folder, e.g. <code>Documents\ketamine</code>. Do not run the loader from inside the ZIP.</p>
+                    </li>
+                    <li>
+                      <b>Run as administrator</b>
+                      <p>Right-click <code>Ketaminecc.exe</code> → <b>Run as administrator</b>.</p>
+                    </li>
+                    <li>
+                      <b>Sign in</b>
+                      <p>Use the email on your order and the <code>KET-…</code> key from <a class="link" href="/dashboard.html">Keys</a>.</p>
+                    </li>
+                  </ol>
+                </section>
+
+                <section class="docs-section">
+                  <h3 class="docs-h">04 · Inject</h3>
+                  <ol class="docs-steps">
+                    <li>
+                      <b>Open CS2</b>
+                      <p>Launch it through Steam. The loader can start it for you.</p>
+                    </li>
+                    <li>
+                      <b>Press Inject</b>
+                      <p>The loader maps the module and closes itself.</p>
+                    </li>
+                    <li>
+                      <b>Open the menu</b>
+                      <p>Press <code>INSERT</code> in game.</p>
+                    </li>
+                  </ol>
+                </section>
+
+                <div class="docs-callout">
+                  <b>Loader failed?</b>
+                  <p>Send <code>loader.log</code> from next to the exe with your order number.</p>
+                </div>
+              </article>
+
+              <!-- ────────────────────────────────────────────── Rust -->
+              <article class="panel docs-doc" data-doc-panel="rust" hidden>
+                <header class="docs-doc-head">
+                  <img class="docs-doc-icon" src="/assets/game-rust-icon.png" alt="" width="56" height="56">
+                  <div class="docs-doc-title">
+                    <h2>Rust</h2>
+                  </div>
+                </header>
+
+                <section class="docs-section">
+                  <h3 class="docs-h">01 · Before you start</h3>
+                  <ul class="docs-list">
+                    <li>Windows 10 or 11, 64-bit.</li>
+                    <li>Rust installed through Steam.</li>
+                    <li>An active <b>Rust</b> key from <a class="link" href="/dashboard.html">Keys</a>.</li>
+                    <li>Antivirus off, or the loader folder excluded.</li>
+                    <li>Microsoft Vulnerable Driver Blocklist off.</li>
+                  </ul>
+                  <p class="docs-copy">Missing DLL? <a class="link" href="https://aka.ms/vs/17/release/vc_redist.x64.exe" target="_blank" rel="noopener">Install the C++ redist x64</a>.</p>
+                </section>
+
+                <section class="docs-section">
+                  <h3 class="docs-h">02 · Download</h3>
+                  <button class="btn btn-primary" type="button" data-download="rust">Download Rust loader</button>
+                  <p class="setup-note" data-download-status aria-live="polite"></p>
+                  <p class="docs-copy">The ZIP contains one <code>.exe</code> and the <code>configs</code> folder. The exe name changes every build.</p>
+                </section>
+
+                <section class="docs-section">
+                  <h3 class="docs-h">03 · Turn off protections</h3>
+                  <ol class="docs-steps">
+                    <li>
+                      <b>Antivirus</b>
+                      <p>Windows Security → Virus &amp; threat protection → Manage settings → <b>Real-time protection off</b>. Third-party antivirus: disable its shields or exclude the loader folder.</p>
+                    </li>
+                    <li>
+                      <b>Microsoft Vulnerable Driver Blocklist</b>
+                      <p>Windows Security → Device security → Core isolation details → <b>Microsoft Vulnerable Driver Blocklist off</b>. Restart Windows.</p>
+                    </li>
+                  </ol>
+                  <div class="docs-callout">
+                    <b>Blocklist still on?</b>
+                    <p>Set <code>HKLM\SYSTEM\CurrentControlSet\Control\CI\Config\VulnerableDriverBlocklistEnable</code> to <code>0</code> in Registry Editor, then restart.</p>
+                  </div>
+                </section>
+
+                <section class="docs-section">
+                  <h3 class="docs-h">04 · Sign in</h3>
+                  <ol class="docs-steps">
+                    <li>
+                      <b>Keep the files together</b>
+                      <p>Keep the <code>.exe</code> and the <code>configs</code> folder in a permanent folder.</p>
+                    </li>
+                    <li>
+                      <b>Run as administrator</b>
+                      <p>Right-click the <code>.exe</code> → <b>Run as administrator</b>. If SmartScreen appears, choose <b>More info</b> → <b>Run anyway</b>.</p>
+                    </li>
+                    <li>
+                      <b>Press Launch</b>
+                      <p>Use the email on your order and the <code>RUST-…</code> key from <a class="link" href="/dashboard.html">Keys</a>.</p>
+                    </li>
+                  </ol>
+                </section>
+
+                <section class="docs-section">
+                  <h3 class="docs-h">05 · In game</h3>
+                  <ol class="docs-steps">
+                    <li>
+                      <b>Wait for the load</b>
+                      <p>The loader downloads the current client and driver, then starts Rust.</p>
+                    </li>
+                    <li>
+                      <b>Open the menu</b>
+                      <p>Press <code>INSERT</code> to show or hide the menu.</p>
+                    </li>
+                    <li>
+                      <b>Close cleanly</b>
+                      <p>Close Rust before closing the loader.</p>
+                    </li>
+                  </ol>
+                </section>
+
+                <div class="docs-callout">
+                  <b>Driver failed?</b>
+                  <p><code>the kernel driver could not be mapped</code> means antivirus or the blocklist is still active. Turn both off, restart Windows, and run the <code>.exe</code> as administrator. If it still fails, send <code>debug.log</code> with your order number.</p>
+                </div>
+              </article>
             </div>
-
-            <h3 class="docs-h" id="cs2-download">02 · Download</h3>
-            <p>Download the ZIP, then extract it to a permanent folder. Never run the loader from inside the ZIP.</p>
-            <div class="setup-actions">
-              <button class="btn btn-primary btn-small" type="button" data-download="cs2">Download CS2 loader</button>
-              <span class="setup-note">Windows x64 · ZIP</span>
-            </div>
-            <p class="setup-note" data-download-status aria-live="polite">Each click issues a private link that expires after one use.</p>
-
-            <h3 class="docs-h" id="cs2-install">03 · Set up</h3>
-            <ol class="docs-steps">
-              <li>
-                <b>Extract</b>
-                <p>Use a permanent folder, e.g. <code>Documents\ketamine</code>.</p>
-              </li>
-              <li>
-                <b>Run as administrator</b>
-                <p>Right-click <code>Ketaminecc.exe</code> → <b>Run as administrator</b>.</p>
-              </li>
-              <li>
-                <b>Sign in</b>
-                <p>Use the email from your order and the <code>KET-…</code> key from <a class="link" href="/dashboard.html">Keys</a>.</p>
-              </li>
-            </ol>
-            <div class="setup-credentials">
-              <span><b>Email</b><code>the email on your order</code></span>
-              <span><b>License</b><code>KET-xxxxx-xxxxx-xxxxx-xxxxx</code></span>
-            </div>
-
-            <h3 class="docs-h" id="cs2-inject">04 · Inject</h3>
-            <ol class="docs-steps">
-              <li>
-                <b>Open CS2</b>
-                <p>Launch it through Steam. The loader can start it for you.</p>
-              </li>
-              <li>
-                <b>Press Inject</b>
-                <p>The loader maps the module and closes itself.</p>
-              </li>
-              <li>
-                <b>Open the menu</b>
-                <p>Press <code>INSERT</code> in game.</p>
-              </li>
-            </ol>
-
-            <div class="docs-callout">
-              <b>Loader failed?</b>
-              <p><code>loader.log</code> next to the exe names the step that failed. Send it with your order number if you need help.</p>
-            </div>
-          </article>
-
-          <!-- ────────────────────────────────────────────── Rust -->
-          <article class="panel docs-doc" data-doc-panel="rust" hidden>
-            <header class="docs-doc-head">
-              <div>
-                <span class="setup-kicker">Rust</span>
-                <h2>Rust external — setup</h2>
-              </div>
-            </header>
-
-            <h3 class="docs-h">01 · Before you start</h3>
-            <ul class="docs-list">
-              <li>Windows 10/11, 64-bit.</li>
-              <li>Rust installed through Steam.</li>
-              <li>An active <b>Rust</b> key.</li>
-              <li>Antivirus off, or the loader folder excluded.</li>
-              <li><b>Microsoft Vulnerable Driver Blocklist</b> off.</li>
-            </ul>
-            <div class="setup-actions">
-              <a class="btn btn-subtle btn-small" href="https://aka.ms/vs/17/release/vc_redist.x64.exe" target="_blank" rel="noopener">C++ redist x64</a>
-            </div>
-            <p class="setup-note">Install this only if Windows reports a missing DLL.</p>
-            <div class="docs-callout">
-              <b>Only two protections need changing</b>
-              <p>Turn off your antivirus and the Microsoft Vulnerable Driver Blocklist. The loader does not need any other Windows setting disabled.</p>
-            </div>
-
-            <h3 class="docs-h">02 · Download</h3>
-            <p>Download the ZIP and extract it to a permanent folder, e.g. <code>Documents\ketamine-rust</code>. It contains one <code>.exe</code> plus the <code>configs</code> folder. The exe name changes with every build, so take the only one in there. Do not run the loader from inside the ZIP.</p>
-            <div class="setup-actions">
-              <button class="btn btn-primary btn-small" type="button" data-download="rust">Download Rust loader</button>
-              <span class="setup-note">Windows x64 · ZIP</span>
-            </div>
-            <p class="setup-note" data-download-status aria-live="polite">Each click issues a private link that expires after one use.</p>
-
-            <h3 class="docs-h">03 · Turn off protections</h3>
-            <ol class="docs-steps">
-              <li>
-                <b>Antivirus</b>
-                <p>Windows Security → Virus &amp; threat protection → Manage settings → <b>Real-time protection off</b>. Using third-party antivirus? Disable its shields, or add the loader folder as an exclusion.</p>
-              </li>
-              <li>
-                <b>Microsoft Vulnerable Driver Blocklist</b>
-                <p>Windows Security → Device security → Core isolation details → <b>Microsoft Vulnerable Driver Blocklist off</b>. Restart Windows after changing it.</p>
-              </li>
-            </ol>
-            <div class="docs-callout">
-              <b>Blocklist still on?</b>
-              <p>If the toggle is unavailable, open Registry Editor and set <code>HKLM\SYSTEM\CurrentControlSet\Control\CI\Config\VulnerableDriverBlocklistEnable</code> to <code>0</code>, then restart.</p>
-            </div>
-
-            <h3 class="docs-h">04 · Sign in</h3>
-            <ol class="docs-steps">
-              <li>
-                <b>Extract</b>
-                <p>Keep that <code>.exe</code> and the <code>configs</code> folder together in a permanent folder.</p>
-              </li>
-              <li>
-                <b>Run as administrator</b>
-                <p>Right-click that <code>.exe</code> → <b>Run as administrator</b>. If SmartScreen appears, choose <b>More info</b> → <b>Run anyway</b>.</p>
-              </li>
-              <li>
-                <b>Press Launch</b>
-                <p>Use the email from your order and the <code>RUST-…</code> key from <a class="link" href="/dashboard.html">Keys</a>. The loader starts Rust through Steam and waits for it.</p>
-              </li>
-            </ol>
-            <div class="setup-credentials">
-              <span><b>Email</b><code>the email on your order</code></span>
-              <span><b>License</b><code>RUST-xxxxx-xxxxx-xxxxx-xxxxx</code></span>
-            </div>
-
-            <h3 class="docs-h">05 · In game</h3>
-            <ol class="docs-steps">
-              <li>
-                <b>Wait for the load</b>
-                <p>The loader downloads the current client and driver, then starts Rust.</p>
-              </li>
-              <li>
-                <b>Open the menu</b>
-                <p>Press <code>INSERT</code> to show or hide the menu.</p>
-              </li>
-              <li>
-                <b>Close cleanly</b>
-                <p>Close Rust before closing the loader.</p>
-              </li>
-            </ol>
-
-            <div class="docs-callout">
-              <b>Driver failed?</b>
-              <p><code>the kernel driver could not be mapped</code> means antivirus or the Vulnerable Driver Blocklist is still active. Turn both off, restart Windows, and run the <code>.exe</code> as administrator. If it still fails, send <code>debug.log</code> from next to the exe with your order number.</p>
-            </div>
-          </article>
-
+          </div>
         </div>
       </section>
     </div>
   </main>
 
+  <div class="setup-zoom" id="setup-zoom" hidden aria-hidden="true">
+    <img class="setup-zoom-art" id="setup-zoom-art" alt="">
+  </div>
+
   <script src="/assets/config.js?v=27"></script>
-  <script src="/assets/app.js?v=31"></script>
-  <script src="/assets/setup.js?v=29"></script>
+  <script src="/assets/app.js?v=32"></script>
+  <script src="/assets/setup.js?v=33"></script>
 </body>
 </html>

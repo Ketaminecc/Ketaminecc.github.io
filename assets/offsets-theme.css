@@ -1224,46 +1224,6 @@ svg {
   padding: 1rem;
 }
 
-.docs-side {
-  border-radius: 9px;
-  background: var(--panel);
-}
-
-.docs-link {
-  border-radius: 5px;
-}
-
-.docs-link b {
-  font-size: 0.72rem;
-  font-weight: 400;
-}
-
-.docs-doc-head h2 {
-  font-size: 1.1rem;
-  font-weight: 400;
-}
-
-.docs-list,
-.docs-steps p {
-  font-size: 0.68rem;
-  line-height: 1.8;
-}
-
-.docs-h {
-  font-family: var(--font-body);
-  font-size: 0.56rem;
-  letter-spacing: 0.09em;
-}
-
-.docs-steps > li {
-  border-radius: 6px;
-}
-
-.docs-callout {
-  border-radius: 6px;
-  background: var(--red-ghost);
-}
-
 .modal-card {
   border-radius: 9px;
   background: var(--panel);
@@ -2003,9 +1963,9 @@ html[data-mascots="off"] .mascot-chat {
    ========================================================================== */
 
 .brand .santa-hat {
-  width: 30px;
-  left: -13px;
-  top: -19px;
+  width: 29px;
+  left: 50%;
+  top: -17px;
   image-rendering: pixelated;
 }
 
@@ -2683,9 +2643,9 @@ html[data-mascots="off"] .mascot-chat {
 
 @media (max-width: 460px) {
   .brand .santa-hat {
-    width: 25px;
-    top: -15px;
-    left: -10px;
+    width: 24px;
+    top: -14px;
+    left: 50%;
   }
 
   .advent-grid {
