@@ -6,8 +6,6 @@
   const lockedCopy = document.getElementById('setup-locked-copy');
   const content = document.getElementById('setup-content');
   const activePill = document.getElementById('setup-active-pill');
-  const licenseMeta = document.getElementById('setup-license-meta');
-  const licenseGames = document.getElementById('setup-license-games');
 
   const GAME_LABEL = { cs2: 'Counter-Strike 2', rust: 'Rust' };
   const panels = Array.from(document.querySelectorAll('[data-doc-panel]'));
@@ -80,13 +78,6 @@
     }
 
     active.forEach((license) => owned.add(String(license.game || 'cs2').toLowerCase()));
-
-    const license = active[0];
-    const expiry = license.expiresAt ? `Expires ${window.KET.date(license.expiresAt)}` : 'Lifetime license';
-    licenseMeta.textContent = `${license.productName || 'License'} · ${expiry}`;
-    licenseGames.textContent = Array.from(owned)
-      .map((game) => GAME_LABEL[game] || game)
-      .join(' · ');
 
     loading.hidden = true;
     locked.hidden = true;

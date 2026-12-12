@@ -10,8 +10,8 @@
   <link rel="icon" href="/assets/logo-icon.png" type="image/png">
   <link rel="apple-touch-icon" href="/assets/logo-icon.png">
   <link rel="preload" href="/assets/fonts/Minecraftia.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="/assets/styles.css?v=27">
-  <link rel="stylesheet" href="/assets/offsets-theme.css?v=6">
+  <link rel="stylesheet" href="/assets/styles.css?v=30">
+  <link rel="stylesheet" href="/assets/offsets-theme.css?v=7">
 </head>
 <body class="page-app app-page">
   <canvas id="snow" aria-hidden="true"></canvas>
@@ -61,29 +61,20 @@
 
       <section class="docs" id="setup-content" hidden>
         <aside class="docs-side">
-          <span class="setup-kicker">Game docs</span>
           <nav class="docs-nav" aria-label="Game documentation">
             <button class="docs-link is-active" type="button" data-doc="cs2" aria-pressed="true">
               <img class="docs-link-icon" src="/assets/game-cs2.webp" alt="" width="34" height="34">
               <span class="docs-link-copy">
                 <b>Counter-Strike 2</b>
-                <small>internal loader</small>
               </span>
             </button>
             <button class="docs-link" type="button" data-doc="rust" aria-pressed="false">
               <img class="docs-link-icon" src="/assets/game-rust-icon.png" alt="" width="34" height="34">
               <span class="docs-link-copy">
                 <b>Rust</b>
-                <small>external loader</small>
               </span>
             </button>
           </nav>
-
-          <div class="docs-side-block">
-            <span class="setup-kicker">Your license</span>
-            <span class="docs-side-meta" id="setup-license-meta">—</span>
-            <span class="docs-side-meta" id="setup-license-games">—</span>
-          </div>
         </aside>
 
         <div class="docs-main">
@@ -94,9 +85,7 @@
                 <span class="setup-kicker">Counter-Strike 2</span>
                 <h2>CS2 internal — setup</h2>
               </div>
-              <span class="pill ok">Loader + in-game menu</span>
             </header>
-            <p class="docs-lead">Internal loader with an in-game menu. Sign in once; the loader keeps the module current.</p>
 
             <h3 class="docs-h" id="cs2-requirements">01 · Before you start</h3>
             <ul class="docs-list">
@@ -165,9 +154,7 @@
                 <span class="setup-kicker">Rust</span>
                 <h2>Rust external — setup</h2>
               </div>
-              <span class="pill ok">External + in-game menu</span>
             </header>
-            <p class="docs-lead">One loader for the Rust external. Sign in, press Launch, and the loader fetches the current client and driver for you.</p>
 
             <h3 class="docs-h">01 · Before you start</h3>
             <ul class="docs-list">
@@ -187,7 +174,7 @@
             </div>
 
             <h3 class="docs-h">02 · Download</h3>
-            <p>Download the ZIP and extract it to a permanent folder, e.g. <code>Documents\ketamine-rust</code>. It contains <code>Rust.exe</code> and the <code>configs</code> folder. Do not run the loader from inside the ZIP.</p>
+            <p>Download the ZIP and extract it to a permanent folder, e.g. <code>Documents\ketamine-rust</code>. It contains one <code>.exe</code> plus the <code>configs</code> folder. The exe name changes with every build, so take the only one in there. Do not run the loader from inside the ZIP.</p>
             <div class="setup-actions">
               <button class="btn btn-primary btn-small" type="button" data-download="rust">Download Rust loader</button>
               <span class="setup-note">Windows x64 · ZIP</span>
@@ -214,11 +201,11 @@
             <ol class="docs-steps">
               <li>
                 <b>Extract</b>
-                <p>Keep <code>Rust.exe</code> and the <code>configs</code> folder together in a permanent folder.</p>
+                <p>Keep that <code>.exe</code> and the <code>configs</code> folder together in a permanent folder.</p>
               </li>
               <li>
                 <b>Run as administrator</b>
-                <p>Right-click <code>Rust.exe</code> → <b>Run as administrator</b>. If SmartScreen appears, choose <b>More info</b> → <b>Run anyway</b>.</p>
+                <p>Right-click that <code>.exe</code> → <b>Run as administrator</b>. If SmartScreen appears, choose <b>More info</b> → <b>Run anyway</b>.</p>
               </li>
               <li>
                 <b>Press Launch</b>
@@ -248,7 +235,7 @@
 
             <div class="docs-callout">
               <b>Driver failed?</b>
-              <p><code>the kernel driver could not be mapped</code> means antivirus or the Vulnerable Driver Blocklist is still active. Turn both off, restart Windows, and run <code>Rust.exe</code> as administrator. If it still fails, send <code>debug.log</code> from next to the exe with your order number.</p>
+              <p><code>the kernel driver could not be mapped</code> means antivirus or the Vulnerable Driver Blocklist is still active. Turn both off, restart Windows, and run the <code>.exe</code> as administrator. If it still fails, send <code>debug.log</code> from next to the exe with your order number.</p>
             </div>
           </article>
 
@@ -259,6 +246,6 @@
 
   <script src="/assets/config.js?v=27"></script>
   <script src="/assets/app.js?v=31"></script>
-  <script src="/assets/setup.js?v=28"></script>
+  <script src="/assets/setup.js?v=29"></script>
 </body>
 </html>

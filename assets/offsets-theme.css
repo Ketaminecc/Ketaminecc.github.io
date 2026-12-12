@@ -13,6 +13,14 @@
   src: url("fonts/Minecraftia.woff") format("woff");
 }
 
+@font-face {
+  font-family: "Smallest Pixel 7";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/smallest_pixel-7.ttf") format("truetype");
+}
+
 :root {
   color-scheme: dark;
   --bg: #090909;
@@ -41,8 +49,8 @@
   --radius: 12px;
   --radius-sm: 8px;
   --radius-xs: 6px;
-  --font-body: "Minecraftia", "Trebuchet MS", sans-serif;
-  --font-mono: "Cascadia Mono", "Cascadia Code", "Consolas", "Liberation Mono", monospace;
+  --font-body: "Minecraftia", "Smallest Pixel 7", sans-serif;
+  --font-mono: "Smallest Pixel 7", "Minecraftia", monospace;
   --max: 1180px;
   --pad: clamp(1rem, 4vw, 1.5rem);
   --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
@@ -1230,17 +1238,11 @@ svg {
   font-weight: 400;
 }
 
-.docs-link small {
-  font-family: var(--font-body);
-  font-size: 0.5rem;
-}
-
 .docs-doc-head h2 {
   font-size: 1.1rem;
   font-weight: 400;
 }
 
-.docs-lead,
 .docs-list,
 .docs-steps p {
   font-size: 0.68rem;
