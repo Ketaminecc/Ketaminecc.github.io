@@ -356,7 +356,18 @@ POST /api/admin/*                  (admin session)
 - Stripe: raw-body signature verification before fulfillment.
 - CSP, frame denial, nosniff, referrer and permissions policies.
 - In-memory rate limits on auth, checkout, manual payment claims, admin login, validation, and
-  bot reveal.
+  bot reveal, plus a global per-IP API limit.
+- Persistent signup abuse controls survive restarts and count by exact IP, IPv4 `/24` or IPv6
+  `/64`, normalized email alias, and global hourly/daily velocity. Registration is limited to
+  `3` accounts per IP per day, `12` per subnet per day, and `100` globally per day by default.
+- Persistent login throttling counts failed attempts by IP + email, IP, and subnet.
+- Users are capped at 10 active sessions; expired sessions are removed automatically.
+- Environment overrides: `SECURITY_SIGNUP_IP_24H`, `SECURITY_SIGNUP_IP_7D`,
+  `SECURITY_SIGNUP_SUBNET_24H`, `SECURITY_SIGNUP_SUBNET_7D`, `SECURITY_SIGNUP_EMAIL_30D`,
+  `SECURITY_SIGNUP_GLOBAL_HOUR`, `SECURITY_SIGNUP_GLOBAL_DAY`,
+  `SECURITY_SIGNUP_ATTEMPTS_IP_24H`, `SECURITY_SIGNUP_ATTEMPTS_SUBNET_24H`,
+  `SECURITY_LOGIN_IP_EMAIL_15M`, `SECURITY_LOGIN_IP_15M`, `SECURITY_LOGIN_SUBNET_15M`,
+  and `API_RATE_LIMIT_PER_MIN`.
 - Origin checks on state-changing requests; explicit static-file allowlist so `/server`
   (including `.env`) is never served.
 - Demo mode must be off in production or keys can be issued without payment.

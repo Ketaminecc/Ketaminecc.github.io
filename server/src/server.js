@@ -6,7 +6,7 @@ const config = require('./config');
 const { db } = require('./db');
 const { getOrderBySession, getOrderById, fulfillOrder } = require('./orders');
 const { licenseTable } = require('./license-tables');
-const { originGuard, cors } = require('./security');
+const { originGuard, cors, rateLimit } = require('./security');
 const { stripe, stripeConfigured, webhookSecret, retrieveCheckoutSession } = require('./stripe');
 const { getWebhookUrl, isValidWebhook } = require('./discord');
 const { publicPaymentMode } = require('./payments');
@@ -22,6 +22,8 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
   res.setHeader('Permissions-Policy', 'geolocation=(), camera=(), microphone=(), payment=(self)');
   res.setHeader(
     'Content-Security-Policy',
@@ -109,6 +111,18 @@ app.use(express.json({ limit: '64kb' }));
 app.use(express.urlencoded({ extended: false, limit: '32kb' }));
 app.use('/api', cors);
 app.use(originGuard);
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+app.use(
+  '/api',
+  rateLimit({
+    windowMs: 60_000,
+    max: Number(process.env.API_RATE_LIMIT_PER_MIN) || 300,
+    key: 'api-global',
+  })
+);
 
 app.use('/api/admin', require('./admin'));
 app.use('/api', require('./licensing'));

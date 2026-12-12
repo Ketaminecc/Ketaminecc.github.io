@@ -33,6 +33,7 @@ const games = require('./games');
 const { LICENSE_TABLE_LIST, licenseTable } = require('./license-tables');
 const licensing = require('./licensing');
 const holiday = require('./holiday');
+const shield = require('./shield');
 
 const router = express.Router();
 
@@ -1168,6 +1169,10 @@ router.post('/reveal', (req, res) => {
     createdAt: order.created_at,
     paidAt: order.paid_at,
   });
+});
+
+router.get('/security', (_req, res) => {
+  res.json(shield.overview());
 });
 
 module.exports = router;

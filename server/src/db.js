@@ -119,6 +119,20 @@ db.exec(`
     created_at INTEGER NOT NULL
   );
 
+  /* Persistent abuse counters. Signup and login checks survive restarts and
+     cover a whole subnet, not just the latest IP. */
+  CREATE TABLE IF NOT EXISTS security_attempts (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    ip TEXT,
+    subnet TEXT,
+    email_key TEXT,
+    user_id TEXT,
+    detail TEXT,
+    created_at INTEGER NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT
@@ -194,6 +208,10 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_bindings_hwid ON license_bindings(hwid_hash);
   CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
   CREATE INDEX IF NOT EXISTS idx_audit_created ON audit(created_at);
+  CREATE INDEX IF NOT EXISTS idx_security_kind_time ON security_attempts(kind, created_at);
+  CREATE INDEX IF NOT EXISTS idx_security_ip_time ON security_attempts(kind, ip, created_at);
+  CREATE INDEX IF NOT EXISTS idx_security_subnet_time ON security_attempts(kind, subnet, created_at);
+  CREATE INDEX IF NOT EXISTS idx_security_email_time ON security_attempts(kind, email_key, created_at);
   CREATE INDEX IF NOT EXISTS idx_balance_user ON balance_ledger(user_id, status);
   CREATE INDEX IF NOT EXISTS idx_balance_order ON balance_ledger(order_id);
   CREATE INDEX IF NOT EXISTS idx_coupons_user ON coupons(user_id, active);

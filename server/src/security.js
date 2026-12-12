@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const net = require('net');
 const { promisify } = require('util');
 const config = require('./config');
 const { keyPrefix } = require('./games');
@@ -172,6 +173,91 @@ function parseCookies(req) {
   return out;
 }
 
+// ── Client IPs ───────────────────────────────────────────────────────────────
+
+function normalizeIp(value) {
+  let ip = String(value || '').trim();
+  if (!ip) return '';
+  if (ip.startsWith('[') && ip.endsWith(']')) ip = ip.slice(1, -1);
+  const zone = ip.indexOf('%');
+  if (zone !== -1) ip = ip.slice(0, zone);
+  if (ip.toLowerCase().startsWith('::ffff:')) {
+    const v4 = ip.slice(7);
+    if (net.isIP(v4) === 4) return v4;
+  }
+  const version = net.isIP(ip);
+  if (version === 4) return ip;
+  if (version === 6) return ip.toLowerCase();
+  return '';
+}
+
+function isLocalPeer(ip) {
+  const version = net.isIP(ip);
+  if (version === 4) {
+    const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+  }
+  if (version === 6) {
+    if (ip === '::1') return true;
+    const first = parseInt(ip.split(':')[0] || '0', 16);
+    return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80;
+  }
+  return false;
+}
+
+/* The tunnel connects from loopback, so Cloudflare's client header is trusted
+   only for local peers. A direct public connection cannot spoof it; its socket
+   address is used instead of the proxy-derived req.ip. */
+function clientIp(req) {
+  const peer = normalizeIp(req.socket?.remoteAddress);
+  if (peer && isLocalPeer(peer)) {
+    const cf = normalizeIp(req.headers?.['cf-connecting-ip']);
+    if (cf) return cf;
+    const real = normalizeIp(req.headers?.['x-real-ip']);
+    if (real) return real;
+    return normalizeIp(req.ip) || peer;
+  }
+  return peer || normalizeIp(req.ip) || 'unknown';
+}
+
+function expandIpv6(ip) {
+  let value = ip.toLowerCase();
+  if (value.includes('.')) {
+    const index = value.lastIndexOf(':');
+    const v4 = value.slice(index + 1).split('.').map(Number);
+    if (v4.length !== 4 || v4.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
+    value =
+      value.slice(0, index + 1) +
+      ((v4[0] << 8) | v4[1]).toString(16) +
+      ':' +
+      ((v4[2] << 8) | v4[3]).toString(16);
+  }
+  const halves = value.split('::');
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - left.length - right.length;
+  if (missing < 0) return null;
+  const groups = [...left, ...Array(missing).fill('0'), ...right];
+  const nums = groups.map((group) => parseInt(group || '0', 16));
+  if (nums.length !== 8 || nums.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffff)) return null;
+  return nums;
+}
+
+/* One IPv4 /24 or IPv6 /64. This makes cheap IP rotation inside the same
+   provider block hit the same bucket instead of resetting it. */
+function ipSubnet(ip) {
+  const normalized = normalizeIp(ip);
+  const version = net.isIP(normalized);
+  if (version === 4) return `${normalized.split('.').slice(0, 3).join('.')}.0/24`;
+  if (version === 6) {
+    const groups = expandIpv6(normalized);
+    if (groups) return `${groups.slice(0, 4).map((n) => n.toString(16)).join(':')}::/64`;
+  }
+  return 'unknown';
+}
+
 // ── Rate limiting (in-memory, single process) ───────────────────────────────
 
 const buckets = new Map();
@@ -179,7 +265,7 @@ const buckets = new Map();
 function rateLimit({ windowMs, max, key = 'default' }) {
   return (req, res, next) => {
     const now = Date.now();
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const ip = clientIp(req);
     const bucketKey = `${key}:${ip}`;
     let bucket = buckets.get(bucketKey);
     if (!bucket || bucket.resetAt <= now) {
@@ -187,10 +273,15 @@ function rateLimit({ windowMs, max, key = 'default' }) {
       buckets.set(bucketKey, bucket);
     }
     bucket.count += 1;
-    res.setHeader('X-RateLimit-Remaining', Math.max(0, max - bucket.count));
+    res.setHeader('X-RateLimit-Limit', String(max));
+    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, max - bucket.count)));
+    res.setHeader('X-RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)));
     if (bucket.count > max) {
-      res.setHeader('Retry-After', Math.ceil((bucket.resetAt - now) / 1000));
-      return res.status(429).json({ error: 'Too many requests. Please slow down.' });
+      res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
+      return res.status(429).json({
+        error: 'Too many requests. Please slow down.',
+        code: 'RATE_LIMITED',
+      });
     }
     return next();
   };
@@ -261,6 +352,9 @@ module.exports = {
   normalizeEmail,
   validEmail,
   parseCookies,
+  normalizeIp,
+  clientIp,
+  ipSubnet,
   rateLimit,
   cors,
   originGuard,

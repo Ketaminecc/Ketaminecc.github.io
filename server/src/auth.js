@@ -3,12 +3,13 @@
 const crypto = require('crypto');
 const config = require('./config');
 const { db } = require('./db');
-const { randomToken, sha256, parseCookies } = require('./security');
+const { randomToken, sha256, parseCookies, clientIp } = require('./security');
 
 const USER_COOKIE = 'ket_sid';
 const ADMIN_COOKIE = 'ket_admin';
 const USER_TTL = 14 * 24 * 60 * 60 * 1000;
 const ADMIN_TTL = 8 * 60 * 60 * 1000;
+const MAX_USER_SESSIONS = 10;
 
 function cookieOptions(maxAge) {
   return {
@@ -24,9 +25,20 @@ function issueSession(req, res, { userId = null, role, cookieName, ttl }) {
   const token = randomToken(32);
   const id = sha256(token);
   const createdAt = Date.now();
+  if (userId) {
+    const stale = db
+      .prepare(
+        `SELECT id FROM sessions
+          WHERE user_id = ? AND role = ?
+          ORDER BY created_at DESC
+          LIMIT -1 OFFSET ?`
+      )
+      .all(userId, role, MAX_USER_SESSIONS - 1);
+    for (const row of stale) db.prepare('DELETE FROM sessions WHERE id = ?').run(row.id);
+  }
   db.prepare(
     'INSERT INTO sessions (id, user_id, role, created_at, expires_at, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).run(id, userId, role, createdAt, createdAt + ttl, req.ip || null, String(req.headers['user-agent'] || '').slice(0, 250));
+  ).run(id, userId, role, createdAt, createdAt + ttl, clientIp(req), String(req.headers['user-agent'] || '').slice(0, 250));
   res.cookie(cookieName, token, cookieOptions(ttl));
   return { token, expiresAt: createdAt + ttl };
 }

@@ -17,6 +17,8 @@ const {
   normalizeLicenseKey,
   licenseHash,
   decryptText,
+  clientIp,
+  ipSubnet,
 } = require('./security');
 const { issueSession, clearSession, requireUser, optionalUser, USER_COOKIE } = require('./auth');
 const {
@@ -33,6 +35,7 @@ const { manualConfig, publicManualConfig, publicPaymentMode } = require('./payme
 const { cryptoRates, cryptoAmounts } = require('./rates');
 const { sendPaymentClaim } = require('./discord');
 const holiday = require('./holiday');
+const shield = require('./shield');
 
 const router = express.Router();
 
@@ -80,7 +83,7 @@ function publicProduct(p, stock = 0) {
 
 // ── Site metadata ────────────────────────────────────────────────────────────
 
-router.get('/site', (_req, res) => {
+router.get('/site', rateLimit({ windowMs: 60_000, max: 120, key: 'site' }), (_req, res) => {
   res.json({
     brand: getSetting('brand', config.brand),
     supportEmail: getSetting('support_email', config.supportEmail),
@@ -125,7 +128,7 @@ router.get('/crypto/rates', rateLimit({ windowMs: 60_000, max: 60, key: 'crypto-
   }
 });
 
-router.get('/products', (req, res) => {
+router.get('/products', rateLimit({ windowMs: 60_000, max: 120, key: 'products' }), (req, res) => {
   const requested = String(req.query.game || '').trim().toLowerCase();
   if (requested && !games.isGame(requested)) {
     return res.status(400).json({ error: 'Unknown game.' });
@@ -144,29 +147,62 @@ router.post('/auth/register', registerLimiter, async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const password = String(req.body?.password || '');
   const displayName = String(req.body?.displayName || '').trim().slice(0, 60);
+  const ip = clientIp(req);
 
   if (!validEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
   if (password.length < 8 || password.length > 200) {
     return res.status(400).json({ error: 'Password must be at least 8 characters.' });
   }
-  if (isBlacklisted('email', email) || (req.ip && isBlacklisted('ip', req.ip))) {
+  if (isBlacklisted('email', email) || (ip && isBlacklisted('ip', ip))) {
     return res.status(403).json({ error: 'This account is not eligible for registration.' });
   }
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-  if (existing) return res.status(409).json({ error: 'An account with this email already exists. Sign in instead.' });
 
-  const id = `usr_${require('crypto').randomBytes(12).toString('hex')}`;
-  const now = Date.now();
-  const passwordHash = await hashPassword(password);
-  db.prepare(
-    'INSERT INTO users (id, email, password_hash, display_name, role, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).run(id, email, passwordHash, displayName || email.split('@')[0], 'customer', now, now);
+  let attempt;
+  try {
+    attempt = shield.beginSignup(req, email);
+  } catch (err) {
+    if (err.status) return shield.sendError(res, err);
+    throw err;
+  }
 
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
-  claimEmailLicenses(user);
-  const session = issueSession(req, res, { userId: id, role: 'user', cookieName: USER_COOKIE, ttl: 14 * 24 * 60 * 60 * 1000 });
-  audit(`user:${email}`, 'account.register', id, { ip: req.ip });
-  return res.status(201).json({ user: mePayload(user), token: session.token });
+  let created = false;
+  try {
+    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+    if (existing) {
+      shield.finishSignup(attempt.id, 'rejected');
+      return res.status(409).json({ error: 'An account with this email already exists. Sign in instead.' });
+    }
+
+    const id = `usr_${require('crypto').randomBytes(12).toString('hex')}`;
+    const now = Date.now();
+    const passwordHash = await hashPassword(password);
+    try {
+      db.prepare(
+        'INSERT INTO users (id, email, password_hash, display_name, role, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      ).run(id, email, passwordHash, displayName || email.split('@')[0], 'customer', now, now);
+    } catch (err) {
+      shield.finishSignup(attempt.id, 'rejected');
+      if (/unique|constraint/i.test(String(err.message || ''))) {
+        return res.status(409).json({ error: 'An account with this email already exists. Sign in instead.' });
+      }
+      throw err;
+    }
+    created = true;
+    shield.finishSignup(attempt.id, 'created', id);
+
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+    claimEmailLicenses(user);
+    const session = issueSession(req, res, { userId: id, role: 'user', cookieName: USER_COOKIE, ttl: 14 * 24 * 60 * 60 * 1000 });
+    audit(`user:${email}`, 'account.register', id, { ip, subnet: ipSubnet(ip) });
+    return res.status(201).json({ user: mePayload(user), token: session.token });
+  } catch (err) {
+    if (!created) shield.finishSignup(attempt.id, 'rejected');
+    console.error('[auth] register failed:', err.message);
+    if (!res.headersSent) {
+      return res.status(500).json({ error: 'Could not create the account. Try again.' });
+    }
+    return;
+  }
 });
 
 router.post('/auth/login', authLimiter, async (req, res) => {
@@ -174,50 +210,76 @@ router.post('/auth/login', authLimiter, async (req, res) => {
   const password = String(req.body?.password || '');
   if (!email || !password) return res.status(400).json({ error: 'Email and password are required.' });
 
+  let guard;
+  try {
+    guard = shield.assertLoginAllowed(req, email);
+  } catch (err) {
+    if (err.status) return shield.sendError(res, err);
+    throw err;
+  }
+
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
-  if (!user) return res.status(401).json({ error: 'Incorrect email or password.' });
-  if (user.blacklisted) return res.status(403).json({ error: 'This account has been suspended.' });
+  if (!user) {
+    shield.recordLoginFailure(req, email);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    return res.status(401).json({ error: 'Incorrect email or password.' });
+  }
+  if (user.blacklisted) {
+    shield.recordLoginFailure(req, email);
+    return res.status(403).json({ error: 'This account has been suspended.' });
+  }
   const ok = await verifyPassword(password, user.password_hash);
-  if (!ok) return res.status(401).json({ error: 'Incorrect email or password.' });
+  if (!ok) {
+    shield.recordLoginFailure(req, email);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    return res.status(401).json({ error: 'Incorrect email or password.' });
+  }
 
   db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(Date.now(), user.id);
   claimEmailLicenses(user);
   const session = issueSession(req, res, { userId: user.id, role: 'user', cookieName: USER_COOKIE, ttl: 14 * 24 * 60 * 60 * 1000 });
+  shield.recordLoginSuccess(req, email);
+  audit(`user:${user.email}`, 'account.login', user.id, { ip: guard.ip, subnet: guard.subnet });
   return res.json({ user: mePayload(user), token: session.token });
 });
 
-router.post('/auth/logout', (req, res) => {
+router.post('/auth/logout', rateLimit({ windowMs: 60_000, max: 30, key: 'logout' }), (req, res) => {
   clearSession(req, res, USER_COOKIE);
   res.json({ ok: true });
 });
 
-router.get('/me', optionalUser, (req, res) => {
+router.get('/me', rateLimit({ windowMs: 60_000, max: 180, key: 'me' }), optionalUser, (req, res) => {
   res.json({
     user: req.user ? mePayload(req.user) : null,
     payments: publicPaymentMode(),
   });
 });
 
-router.post('/auth/password', requireUser, async (req, res) => {
-  const current = String(req.body?.currentPassword || '');
-  const next = String(req.body?.newPassword || '');
-  if (next.length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters.' });
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  if (!(await verifyPassword(current, user.password_hash))) {
-    return res.status(401).json({ error: 'Current password is incorrect.' });
+router.post(
+  '/auth/password',
+  rateLimit({ windowMs: 15 * 60_000, max: 6, key: 'password-change' }),
+  requireUser,
+  async (req, res) => {
+    const current = String(req.body?.currentPassword || '');
+    const next = String(req.body?.newPassword || '');
+    if (next.length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters.' });
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (!(await verifyPassword(current, user.password_hash))) {
+      return res.status(401).json({ error: 'Current password is incorrect.' });
+    }
+    const hash = await hashPassword(next);
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
+    db.prepare("DELETE FROM sessions WHERE user_id = ? AND role = 'user'").run(user.id);
+    const session = issueSession(req, res, {
+      userId: user.id,
+      role: 'user',
+      cookieName: USER_COOKIE,
+      ttl: 14 * 24 * 60 * 60 * 1000,
+    });
+    audit(`user:${user.email}`, 'account.password_change', user.id, { ip: clientIp(req) });
+    res.json({ ok: true, token: session.token });
   }
-  const hash = await hashPassword(next);
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, user.id);
-  db.prepare("DELETE FROM sessions WHERE user_id = ? AND role = 'user'").run(user.id);
-  const session = issueSession(req, res, {
-    userId: user.id,
-    role: 'user',
-    cookieName: USER_COOKIE,
-    ttl: 14 * 24 * 60 * 60 * 1000,
-  });
-  audit(`user:${user.email}`, 'account.password_change', user.id, { ip: req.ip });
-  res.json({ ok: true, token: session.token });
-});
+);
 
 // ── Checkout & orders ────────────────────────────────────────────────────────
 
@@ -229,14 +291,14 @@ function holidayError(res, err) {
   });
 }
 
-router.get('/balance', requireUser, (req, res) => {
+router.get('/balance', requireUser, rateLimit({ windowMs: 60_000, max: 60, key: 'balance' }), (req, res) => {
   res.json({
     balance: holiday.getBalance(req.user.id),
     ledger: holiday.listLedger(req.user.id, 50),
   });
 });
 
-router.get('/coupons', requireUser, (req, res) => {
+router.get('/coupons', requireUser, rateLimit({ windowMs: 60_000, max: 60, key: 'coupons' }), (req, res) => {
   res.json({ coupons: holiday.listUserCoupons(req.user.id) });
 });
 
@@ -262,7 +324,7 @@ router.post(
   }
 );
 
-router.get('/holiday', optionalUser, (req, res) => {
+router.get('/holiday', rateLimit({ windowMs: 60_000, max: 120, key: 'holiday' }), optionalUser, (req, res) => {
   const sale = holiday.saleInfo();
   const base = holiday.adventInfo();
   if (!req.user) {
@@ -275,7 +337,7 @@ router.get('/holiday', optionalUser, (req, res) => {
   });
 });
 
-router.get('/holiday/advent', requireUser, (req, res) => {
+router.get('/holiday/advent', requireUser, rateLimit({ windowMs: 60_000, max: 60, key: 'advent' }), (req, res) => {
   res.json({
     sale: holiday.saleInfo(),
     advent: holiday.adventStatus(req.user.id),
@@ -289,7 +351,7 @@ router.post(
   (req, res) => {
     const day = Number(req.body?.day);
     try {
-      const result = holiday.claimAdvent(req.user.id, day, { ip: req.ip });
+      const result = holiday.claimAdvent(req.user.id, day, { ip: clientIp(req) });
       return res.json({ ok: true, ...result });
     } catch (err) {
       return holidayError(res, err);
@@ -297,7 +359,7 @@ router.post(
   }
 );
 
-router.get('/holiday/cash', requireUser, (req, res) => {
+router.get('/holiday/cash', requireUser, rateLimit({ windowMs: 60_000, max: 60, key: 'cash-list' }), (req, res) => {
   res.json({ prizes: holiday.listUserCashPrizes(req.user.id) });
 });
 
@@ -335,7 +397,7 @@ router.post(
 router.post('/checkout', requireUser, rateLimit({ windowMs: 10 * 60_000, max: 15, key: 'checkout' }), async (req, res) => {
   const product = getProduct(req.body?.productId || req.body?.slug || '');
   if (!product || !product.active) return res.status(404).json({ error: 'Product not available.' });
-  if (isBlacklisted('email', req.user.email) || (req.ip && isBlacklisted('ip', req.ip))) {
+  if (isBlacklisted('email', req.user.email) || (clientIp(req) && isBlacklisted('ip', clientIp(req)))) {
     return res.status(403).json({ error: 'Checkout is restricted for this account.' });
   }
 
@@ -406,7 +468,7 @@ router.post('/checkout', requireUser, rateLimit({ windowMs: 10 * 60_000, max: 15
      nothing for Stripe or a manual payment to collect. Issue the key now. */
   if (quote.totalCents === 0) {
     const result = await fulfillOrder(order, {
-      ip: req.ip,
+      ip: clientIp(req),
       source: quote.balanceAppliedCents > 0 ? 'store-balance' : 'coupon',
     });
     return res.json({
@@ -421,7 +483,7 @@ router.post('/checkout', requireUser, rateLimit({ windowMs: 10 * 60_000, max: 15
   }
 
   if (mode === 'demo') {
-    const result = await fulfillOrder(order, { ip: req.ip, source: 'demo' });
+    const result = await fulfillOrder(order, { ip: clientIp(req), source: 'demo' });
     return res.json({
       mode: 'demo',
       url: `/checkout-success.html?order=${encodeURIComponent(order.number)}`,
@@ -441,14 +503,14 @@ router.post('/checkout', requireUser, rateLimit({ windowMs: 10 * 60_000, max: 15
   }
 });
 
-router.get('/orders', requireUser, (req, res) => {
+router.get('/orders', requireUser, rateLimit({ windowMs: 60_000, max: 60, key: 'orders' }), (req, res) => {
   const rows = db
     .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 100')
     .all(req.user.id);
   res.json({ orders: rows.map(serializeOrderForUser) });
 });
 
-router.get('/licenses', requireUser, (req, res) => {
+router.get('/licenses', requireUser, rateLimit({ windowMs: 60_000, max: 60, key: 'licenses' }), (req, res) => {
   const rows = db
     .prepare(
       `SELECT l.*, p.name AS product_name, o.number AS order_number
@@ -554,7 +616,7 @@ router.post(
       preview: row.key_preview,
       product: row.product_id,
       source,
-      ip: req.ip,
+      ip: clientIp(req),
     });
     let plain = null;
     try {
@@ -572,7 +634,7 @@ router.post(
   }
 );
 
-router.get('/orders/:number', requireUser, (req, res) => {
+router.get('/orders/:number', requireUser, rateLimit({ windowMs: 60_000, max: 60, key: 'order-detail' }), (req, res) => {
   const order = getOrderByNumber(req.params.number);
   if (!order || order.user_id !== req.user.id) return res.status(404).json({ error: 'Order not found.' });
   res.json({ order: serializeOrderForUser(order) });
