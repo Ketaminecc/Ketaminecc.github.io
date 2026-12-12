@@ -35,10 +35,50 @@ const BUILD_LABELS = {
 };
 
 const BUILDS = {
-  cs2: { file: 'cs2.zip', name: 'Ketamine.cc-CS2.zip', game: 'cs2' },
-  rust: { file: 'rust.zip', name: 'Ketamine.cc-Rust.zip', game: 'rust' },
-  roblox: { file: 'roblox-external.zip', name: 'Ketamine.cc-Roblox-External.zip', game: 'roblox' },
+  cs2: { file: 'cs2.zip', game: 'cs2' },
+  rust: { file: 'rust.zip', game: 'rust' },
+  roblox: { file: 'roblox-external.zip', game: 'roblox' },
 };
+
+// Every download gets a fresh random attachment name. The file on disk keeps a
+// stable name so a deploy can replace it in place, but the browser never sees
+// that name and no two downloads share a zip filename.
+function randomZipName() {
+  return `${crypto.randomBytes(8).toString('hex')}.zip`;
+}
+
+// The Rust bundle is renamed on every package: the zip and the loader inside it
+// carry a stem generated at build time, so the same file never covers two
+// releases. downloads.js learns the current zip from manifest.json, which
+// package.ps1 rewrites last - so a build is either fully staged and named, or
+// the previous one keeps serving.
+const manifestPath = path.join(buildDir, 'manifest.json');
+let manifestCache = { stamp: -1, data: null };
+
+function rustManifest() {
+  try {
+    const stat = fs.statSync(manifestPath);
+    // Re-read whenever the file changes; the server is not restarted on deploy.
+    if (manifestCache.data && manifestCache.stamp === stat.mtimeMs) return manifestCache.data;
+    const data = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    manifestCache = { stamp: stat.mtimeMs, data };
+    return data;
+  } catch {
+    manifestCache = { stamp: -1, data: null };
+    return null;
+  }
+}
+
+/* Resolves a product to the file actually on disk. Everything else keeps its
+   static entry; Rust asks the manifest first and falls back to the old name so
+   an un-rebuilt server still serves a bundle that was staged by hand. */
+function buildEntry(product) {
+  if (product === 'rust') {
+    const entry = rustManifest()?.rust;
+    if (entry && entry.zip) return { file: entry.zip, game: 'rust' };
+  }
+  return BUILDS[product] || null;
+}
 
 // What each loader pulls after sign in. CS2 needs one internal module; Rust
 // needs its external client plus the kernel driver the loader maps.
@@ -153,7 +193,7 @@ function sendLoaderFile(req, res, kind) {
 // ── Ticket issue ─────────────────────────────────────────────────────────────
 
 router.get('/downloads/:product', requireUser, (req, res) => {
-  const entry = BUILDS[String(req.params.product || '').toLowerCase()];
+  const entry = buildEntry(String(req.params.product || '').toLowerCase());
   if (!entry) return res.status(404).json({ error: 'Unknown build' });
 
   const license = activeLicenseFor(req.user.id, entry.game);
@@ -168,14 +208,15 @@ router.get('/downloads/:product', requireUser, (req, res) => {
 
   pruneTickets();
   const token = crypto.randomBytes(24).toString('base64url');
+  const name = randomZipName();
   tickets.set(token, {
     file,
-    name: entry.name,
+    name,
     expiresAt: Date.now() + TICKET_TTL_MS,
   });
 
   res.setHeader('Cache-Control', 'no-store');
-  return res.json({ url: `/d/${token}`, name: entry.name, expiresIn: TICKET_TTL_MS });
+  return res.json({ url: `/d/${token}`, name, expiresIn: TICKET_TTL_MS });
 });
 
 // ── Ticket redemption ────────────────────────────────────────────────────────
