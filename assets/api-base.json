@@ -1,3 +1,6 @@
 {
-  "api": "https://electronics-trademark-appointment-advisors.trycloudflare.com"
+  "api": "https://electronics-trademark-appointment-advisors.trycloudflare.com",
+  "fallbacks": [
+    "https://salary-movies-tub-doc.trycloudflare.com"
+  ]
 }
