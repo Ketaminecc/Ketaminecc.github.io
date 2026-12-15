@@ -1,3 +1,6 @@
 {
-  "api": "https://shuttle-fiber-compare-heads.trycloudflare.com"
+  "api": "https://shuttle-fiber-compare-heads.trycloudflare.com",
+  "fallbacks": [
+    "https://jamie-improving-materials-ide.trycloudflare.com"
+  ]
 }
