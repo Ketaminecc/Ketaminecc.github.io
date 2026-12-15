@@ -1,6 +1,3 @@
 {
-  "api": "https://shuttle-fiber-compare-heads.trycloudflare.com",
-  "fallbacks": [
-    "https://granny-backing-graduation-symphony.trycloudflare.com"
-  ]
+  "api": "https://shuttle-fiber-compare-heads.trycloudflare.com"
 }
