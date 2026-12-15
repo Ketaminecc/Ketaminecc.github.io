@@ -1,6 +1,3 @@
 {
-  "api": "https://shuttle-fiber-compare-heads.trycloudflare.com",
-  "fallbacks": [
-    "https://inspections-sold-cup-explicit.trycloudflare.com"
-  ]
+  "api": "https://shuttle-fiber-compare-heads.trycloudflare.com"
 }
