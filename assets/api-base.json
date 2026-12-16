@@ -1,3 +1,6 @@
 {
-  "api": "https://hormone-occasionally-chan-donation.trycloudflare.com"
+  "api": "https://hormone-occasionally-chan-donation.trycloudflare.com",
+  "fallbacks": [
+    "https://new-bryan-orchestra-toner.trycloudflare.com"
+  ]
 }
