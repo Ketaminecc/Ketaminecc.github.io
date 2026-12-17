@@ -1,6 +1,3 @@
 {
-  "api": "https://tube-colony-manhattan-bluetooth.trycloudflare.com",
-  "fallbacks": [
-    "https://thunder-less-pendant-selecting.trycloudflare.com"
-  ]
+  "api": "https://tube-colony-manhattan-bluetooth.trycloudflare.com"
 }
