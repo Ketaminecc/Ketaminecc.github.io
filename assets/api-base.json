@@ -1,6 +1,3 @@
 {
-  "api": "https://mariah-radical-stem-loads.trycloudflare.com",
-  "fallbacks": [
-    "https://theory-speak-windsor-newbie.trycloudflare.com"
-  ]
+  "api": "https://mariah-radical-stem-loads.trycloudflare.com"
 }
