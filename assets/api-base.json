@@ -1,3 +1,6 @@
 {
-  "api": "https://third-counsel-trips-choices.trycloudflare.com"
+  "api": "https://third-counsel-trips-choices.trycloudflare.com",
+  "fallbacks": [
+    "https://house-seen-hint-manor.trycloudflare.com"
+  ]
 }
