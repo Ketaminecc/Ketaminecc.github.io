@@ -1,6 +1,6 @@
 {
-  "api": "https://jean-removal-harris-objects.trycloudflare.com",
+  "api": "https://moved-prefers-wake-speech.trycloudflare.com",
   "fallbacks": [
-    "https://moved-prefers-wake-speech.trycloudflare.com"
+    "https://jean-removal-harris-objects.trycloudflare.com"
   ]
 }
