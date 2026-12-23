@@ -1,6 +1,3 @@
 {
-  "api": "https://identification-domains-arnold-pick.trycloudflare.com",
-  "fallbacks": [
-    "https://advised-messages-fabrics-calculators.trycloudflare.com"
-  ]
+  "api": "https://identification-domains-arnold-pick.trycloudflare.com"
 }
