@@ -1,3 +1,6 @@
 {
-  "api": "https://identification-domains-arnold-pick.trycloudflare.com"
+  "api": "https://such-acquired-several-fifth.trycloudflare.com",
+  "fallbacks": [
+    "https://gba-uni-entries-breath.trycloudflare.com"
+  ]
 }
