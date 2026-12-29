@@ -1,3 +1,6 @@
 {
-  "api": "https://jail-normally-treasures-dispatched.trycloudflare.com"
+  "api": "https://jail-normally-treasures-dispatched.trycloudflare.com",
+  "fallbacks": [
+    "https://natural-lean-reasonably-home.trycloudflare.com"
+  ]
 }
