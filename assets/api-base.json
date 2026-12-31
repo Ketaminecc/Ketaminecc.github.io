@@ -1,6 +1,6 @@
 {
-  "api": "https://designers-variation-thinks-costumes.trycloudflare.com",
+  "api": "https://page-axis-pod-categories.trycloudflare.com",
   "fallbacks": [
-    "https://page-axis-pod-categories.trycloudflare.com"
+    "https://designers-variation-thinks-costumes.trycloudflare.com"
   ]
 }
